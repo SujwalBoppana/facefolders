@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from tripfaces.embedder import DetectedFace, normalise
+from facefolders.embedder import DetectedFace, normalise
 
 BACKGROUND = (128, 128, 128)
 

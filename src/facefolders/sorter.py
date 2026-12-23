@@ -2,7 +2,7 @@
 
 Both the CLI and any future web or server front end call these two functions.
 
->>> from tripfaces import sort_by_people, find_people, InsightFaceEmbedder
+>>> from facefolders import sort_by_people, find_people, InsightFaceEmbedder
 >>> emb = InsightFaceEmbedder()
 >>> sort_by_people("Trip", "Trip-sorted", emb)            # doctest: +SKIP
 >>> find_people("Trip", "Me", emb, {"me": ["me.jpg"]})     # doctest: +SKIP

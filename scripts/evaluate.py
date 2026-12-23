@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tripfaces import InsightFaceEmbedder, cluster_faces, scan_folder
+from facefolders import InsightFaceEmbedder, cluster_faces, scan_folder
 
 
 def pairwise_scores(truth: list[str], labels: np.ndarray) -> tuple[float, float, float]:

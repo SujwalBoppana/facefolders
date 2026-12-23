@@ -6,6 +6,7 @@ Originals are never moved, renamed or modified.
 from __future__ import annotations
 
 import csv
+import filecmp
 import html
 import os
 import shutil
@@ -29,6 +30,18 @@ class CopyOp:
     score: float | None = None  # similarity for reference matches
 
 
+def safe_group_name(name: str) -> str:
+    """Refuse folder names that could escape the output folder (``..``, slashes, drive letters)."""
+    if (
+        not name
+        or name in (".", "..")
+        or any(c in name for c in '/\\:\0')
+        or name.strip() != name
+    ):
+        raise ValueError(f"Unsafe folder name: {name!r}")
+    return name
+
+
 def plan_copies(
     root: Path,
     out: Path,
@@ -45,9 +58,12 @@ def plan_copies(
     out = Path(out)
     ops: list[CopyOp] = []
     for group, photos in assignments.items():
+        safe_group_name(group)
         used: dict[str, str] = {}  # lower-cased dest name -> source rel path
         for rel in sorted(set(photos)):
             src = root / rel
+            if ".." in Path(rel).parts or Path(rel).is_absolute():
+                raise ValueError(f"Photo path escapes the photo folder: {rel!r}")
             name = src.name
             stem, suffix = src.stem, src.suffix
             n = 1
@@ -67,25 +83,49 @@ def plan_copies(
     return ops
 
 
+def _same_file_content(a: Path, b: Path) -> bool:
+    try:
+        return a.stat().st_size == b.stat().st_size and filecmp.cmp(a, b, shallow=False)
+    except OSError:
+        return False
+
+
+def _free_name(src: Path, dst: Path) -> Path | None:
+    """Next ``name_copyN`` slot for ``src``, or None if an identical copy is already there."""
+    n = 2
+    while True:
+        candidate = dst.with_name(f"{dst.stem}_copy{n}{dst.suffix}")
+        if not candidate.exists():
+            return candidate
+        if _same_file_content(src, candidate):
+            return None
+        n += 1
+
+
 def execute(ops: Iterable[CopyOp], link: bool = False, dry_run: bool = False) -> tuple[int, int]:
     """Copy (or hard-link) files. Returns ``(written, skipped)``.
 
-    A destination that already exists with the same size is skipped, so running
-    the same command twice is safe and fast. With ``link=True`` files are
-    hard-linked when possible, which uses no extra disk space; it falls back to
-    copying across drives.
+    Existing files are never deleted or overwritten. A destination that already
+    holds an identical copy is skipped, so running the same command twice is
+    safe and fast; if a different file already has that name, the photo is
+    written next to it as ``name_copy2.jpg``.
+
+    With ``link=True`` files are hard-linked when possible, which uses no extra
+    disk space (falling back to copying across drives). Hard links share the
+    data with the original, so editing the linked file also edits the original.
     """
     written = skipped = 0
     for op in ops:
-        if op.dst.exists() and op.dst.stat().st_size == op.src.stat().st_size:
-            skipped += 1
-            continue
+        if op.dst.exists():
+            free = None if _same_file_content(op.src, op.dst) else _free_name(op.src, op.dst)
+            if free is None:
+                skipped += 1
+                continue
+            op.dst = free
         if dry_run:
             written += 1
             continue
         op.dst.parent.mkdir(parents=True, exist_ok=True)
-        if op.dst.exists():
-            op.dst.unlink()  # a different, stale file from an earlier run
         if link:
             try:
                 os.link(op.src, op.dst)
@@ -160,7 +200,7 @@ def write_previews(
                     cache.clear()
                 try:
                     cache[rec.photo] = load_image(index.root / rec.photo, max_side=max_side)
-                except Exception:
+                except Exception:  # nosec B112
                     continue
             tiles.append(face_crop(cache[rec.photo], rec.bbox, size=tile))
         if not tiles:

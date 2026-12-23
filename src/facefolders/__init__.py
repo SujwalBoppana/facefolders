@@ -1,4 +1,4 @@
-"""tripfaces: sort a folder of photos by the people in them, locally."""
+"""facefolders: sort a folder of photos by the people in them, locally."""
 
 from .cluster import Person, cluster_faces, match_reference
 from .embedder import DetectedFace, Embedder, InsightFaceEmbedder

@@ -24,7 +24,7 @@ import numpy as np
 from .embedder import Embedder
 from .images import find_images, load_image
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 
 ProgressFn = Callable[[int, int, str], None]
 
@@ -87,14 +87,15 @@ class ScanStats:
 
 def default_cache_dir(root: Path) -> Path:
     """A per-folder cache under the user's cache directory."""
-    base = os.environ.get("TRIPFACES_CACHE")
+    base = os.environ.get("FACEFOLDERS_CACHE")
     if base:
         base_path = Path(base)
     else:
         xdg = os.environ.get("XDG_CACHE_HOME")
         base_path = Path(xdg) if xdg else Path.home() / ".cache"
-        base_path = base_path / "tripfaces"
-    digest = hashlib.sha1(str(Path(root).resolve()).encode("utf-8")).hexdigest()[:16]
+        base_path = base_path / "facefolders"
+    # Only names the cache folder; not used for security.
+    digest = hashlib.sha1(str(Path(root).resolve()).encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
     return base_path / digest
 
 

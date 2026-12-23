@@ -1,28 +1,33 @@
-<h1 align="center">tripfaces</h1>
+<h1 align="center">facefolders</h1>
 
 <p align="center">
-  <b>Sort a folder of trip photos into one folder per person, or find every photo of someone from a reference picture.</b><br>
-  Runs entirely on your computer. Photos are copied, never moved or changed.
+  <b>Sort photos into folders by face.</b><br>
+  Group a folder of trip, wedding or event photos into one folder per person, or find every photo of someone from a reference picture.<br>
+  Free, open source and offline. Your photos are copied, never moved or changed.
 </p>
 
 <p align="center">
-  <a href="https://github.com/SujwalBoppana/tripfaces/actions/workflows/ci.yml"><img src="https://github.com/SujwalBoppana/tripfaces/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/SujwalBoppana/facefolders/actions/workflows/ci.yml"><img src="https://github.com/SujwalBoppana/facefolders/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="Python 3.9+">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT licence">
   <img src="https://img.shields.io/badge/runs-offline-orange" alt="Runs offline">
 </p>
 
 <p align="center">
+  <img src="docs/three-steps.svg" alt="Three steps: pick a folder, facefolders finds faces, you get a folder per person" width="900">
+</p>
+
+<p align="center">
   <img src="docs/before-after.svg" alt="Unsorted trip photos become one folder per person, plus a folder for photos without faces" width="900">
 </p>
 
-After a trip you have 1,500 photos and everyone wants "just the ones with me in them". `tripfaces` finds the faces, works out who is who, and copies each person's photos into their own folder. A group photo lands in the folder of everyone in it.
+After a trip you have 1,500 photos and everyone wants "just the ones with me in them". `facefolders` finds the faces, works out who is who, and copies each person's photos into their own folder. A group photo lands in the folder of everyone in it.
 
 ```bash
-pip install git+https://github.com/SujwalBoppana/tripfaces.git
+pip install git+https://github.com/SujwalBoppana/facefolders.git
 
-tripfaces cluster ~/Pictures/Goa-Trip -o ~/Pictures/Goa-Trip-sorted   # everyone gets a folder
-tripfaces find    ~/Pictures/Goa-Trip -o ~/Pictures/Me -r me=selfie.jpg # just one person
+facefolders cluster ~/Pictures/Goa-Trip -o ~/Pictures/Goa-Trip-sorted   # everyone gets a folder
+facefolders find    ~/Pictures/Goa-Trip -o ~/Pictures/Me -r me=selfie.jpg # just one person
 ```
 
 ---
@@ -34,18 +39,23 @@ tripfaces find    ~/Pictures/Goa-Trip -o ~/Pictures/Me -r me=selfie.jpg # just o
 - [Quick start](#quick-start)
   - [Mode 1: sort everyone (`cluster`)](#mode-1-sort-everyone-cluster)
   - [Mode 2: find specific people (`find`)](#mode-2-find-specific-people-find)
+- [Web version](#web-version)
 - [What you get](#what-you-get)
 - [Command reference](#command-reference)
 - [Tuning the results](#tuning-the-results)
 - [Use it as a Python library](#use-it-as-a-python-library)
 - [How it works](#how-it-works)
 - [Speed](#speed)
+- [Privacy and security](#privacy-and-security)
+- [Hosting the web version](#hosting-the-web-version)
 - [How it compares](#how-it-compares)
 - [Development](#development)
 - [Roadmap](#roadmap)
 - [Licence and model terms](#licence-and-model-terms)
 
 ## Features
+
+<p align="center"><img src="docs/features.svg" alt="Features: private, offline, accurate, fast re-runs, safe, group photos, web page, Python library" width="900"></p>
 
 - **Two modes:** group everyone automatically, or pull out chosen people using one or more reference photos.
 - **Accurate, modern model:** InsightFace face detection plus ArcFace 512-number face embeddings. These handle side angles, sunglasses and dim light far better than older dlib-based tools.
@@ -54,7 +64,7 @@ tripfaces find    ~/Pictures/Goa-Trip -o ~/Pictures/Me -r me=selfie.jpg # just o
 - **Fast re-runs:** faces are cached per photo, so trying a different threshold, or adding new photos, takes seconds. An interrupted scan resumes where it stopped.
 - **Easy to check:** a `report.html` with face previews for each folder, plus a `manifest.csv` of every copy.
 - **Handles real photo folders:** subfolders, EXIF rotation from phones, JPG, PNG, WebP, TIFF, and HEIC from iPhones (with an extra install).
-- **Library and CLI:** `pip install`, a `tripfaces` command, and a small Python API with a pluggable face model.
+- **Three ways to use it:** a `facefolders` command, a web page (`facefolders serve`), and a small Python API with a pluggable face model.
 
 ## Install
 
@@ -62,15 +72,15 @@ You need **Python 3.9 or newer**.
 
 ```bash
 # from GitHub (recommended for now)
-pip install git+https://github.com/SujwalBoppana/tripfaces.git
+pip install git+https://github.com/SujwalBoppana/facefolders.git
 
 # with iPhone HEIC support
-pip install "tripfaces[heic] @ git+https://github.com/SujwalBoppana/tripfaces.git"
+pip install "facefolders[heic] @ git+https://github.com/SujwalBoppana/facefolders.git"
 
 # or from a clone, for development
-git clone https://github.com/SujwalBoppana/tripfaces.git
-cd tripfaces
-pip install -e ".[dev]"
+git clone https://github.com/SujwalBoppana/facefolders.git
+cd facefolders
+pip install -e ".[dev,web]"
 ```
 
 Using a virtual environment keeps things tidy:
@@ -78,7 +88,7 @@ Using a virtual environment keeps things tidy:
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install git+https://github.com/SujwalBoppana/tripfaces.git
+pip install git+https://github.com/SujwalBoppana/facefolders.git
 ```
 
 The **first run downloads the face model** (`buffalo_l`, about 280 MB) to `~/.insightface`. After that, everything works offline.
@@ -89,7 +99,7 @@ The **first run downloads the face model** (`buffalo_l`, about 280 MB) to `~/.in
 - **Windows:** `insightface` may need to compile a small extension. Install "Desktop development with C++" from the free Visual Studio Build Tools, then run `pip install` again.
 - **macOS (Apple Silicon):** works on CPU out of the box. For GPU, try `--gpu`, which uses CoreML when your `onnxruntime` build includes it.
 - **NVIDIA GPU:** `pip uninstall onnxruntime && pip install onnxruntime-gpu`, then add `--gpu`.
-- Check that it installed with `tripfaces --version` or `python -m tripfaces --version`.
+- Check that it installed with `facefolders --version` or `python -m facefolders --version`.
 
 </details>
 
@@ -98,10 +108,10 @@ The **first run downloads the face model** (`buffalo_l`, about 280 MB) to `~/.in
 ### Mode 1: sort everyone (`cluster`)
 
 ```bash
-tripfaces cluster ~/Pictures/Goa-Trip -o ~/Pictures/Goa-Trip-sorted
+facefolders cluster ~/Pictures/Goa-Trip -o ~/Pictures/Goa-Trip-sorted
 ```
 
-<p align="center"><img src="docs/terminal-cluster.svg" alt="Terminal output of tripfaces cluster: 120 photos scanned, 6 person folders and a no-faces folder" width="760"></p>
+<p align="center"><img src="docs/terminal-cluster.svg" alt="Terminal output of facefolders cluster: 120 photos scanned, 6 person folders and a no-faces folder" width="760"></p>
 
 Then open `Goa-Trip-sorted/report.html` to see who each `person_00N` is, and rename the folders to people's names.
 
@@ -113,16 +123,16 @@ Give one or more photos of each person you want:
 
 ```bash
 # one person, two reference photos
-tripfaces find ~/Pictures/Goa-Trip -o ~/Pictures/Me -r me=selfie.jpg -r me=passport.jpg
+facefolders find ~/Pictures/Goa-Trip -o ~/Pictures/Me -r me=selfie.jpg -r me=passport.jpg
 
 # the name can come from the file name: priya.jpg -> folder "priya"
-tripfaces find ~/Pictures/Goa-Trip -o ~/Pictures/Friends -r priya.jpg -r rahul.jpg
+facefolders find ~/Pictures/Goa-Trip -o ~/Pictures/Friends -r priya.jpg -r rahul.jpg
 
 # or point at a folder of reference photos
-tripfaces find ~/Pictures/Goa-Trip -o ~/Pictures/Friends --refs ./faces
+facefolders find ~/Pictures/Goa-Trip -o ~/Pictures/Friends --refs ./faces
 ```
 
-<p align="center"><img src="docs/terminal-find.svg" alt="Terminal output of tripfaces find: 29 photos copied for one person" width="760"></p>
+<p align="center"><img src="docs/terminal-find.svg" alt="Terminal output of facefolders find: 29 photos copied for one person" width="760"></p>
 
 A `--refs` folder can look like either of these:
 
@@ -140,10 +150,37 @@ faces/                      faces/
 ### Try it first with `--dry-run`
 
 ```bash
-tripfaces cluster ~/Pictures/Goa-Trip -o ~/Pictures/Goa-Trip-sorted --dry-run
+facefolders cluster ~/Pictures/Goa-Trip -o ~/Pictures/Goa-Trip-sorted --dry-run
 ```
 
 This prints how many photos would go where and writes nothing.
+
+## Web version
+
+Prefer clicking to typing commands? Start the web page:
+
+```bash
+pip install "facefolders[web] @ git+https://github.com/SujwalBoppana/facefolders.git"
+facefolders serve            # then open http://localhost:8000
+```
+
+Pick a folder, choose **Everyone** or **Find people**, then name the people it finds and save. In Chrome and Edge, **Save to a folder** writes the folders straight to your disk. Other browsers get a **Download ZIP** button.
+
+<p align="center"><img src="docs/web-privacy.svg" alt="Web version data flow: originals stay in the browser, smaller copies are analysed in server memory and dropped, face data is deleted after the session" width="900"></p>
+
+The page is built so photos don't have to leave your device:
+
+- **Your original photos stay in your browser.** It sends a smaller copy (1,600 px) of each photo, one at a time.
+- **The server reads each copy in memory and drops it** once the faces are found. Images are never written to disk, and request bodies are never logged.
+- **Only face positions and face fingerprints are kept**, in memory, for your session. They're deleted when you save your folders, press **Delete now** or close the tab, and automatically after 30 minutes without activity (`--ttl` changes this).
+- **The folders are put together in your browser** from your originals, so no photos are sent back over the network.
+
+Running `facefolders serve` on your own computer means nothing leaves it at all. To run it with Docker:
+
+```bash
+docker build -t facefolders .
+docker run -p 8080:8080 facefolders     # open http://localhost:8080
+```
 
 ## What you get
 
@@ -166,10 +203,10 @@ Goa-Trip-sorted/
 ## Command reference
 
 <details open>
-<summary><b><code>tripfaces cluster --help</code></b></summary>
+<summary><b><code>facefolders cluster --help</code></b></summary>
 
 ```text
- Usage: tripfaces cluster [OPTIONS] {photos}
+ Usage: facefolders cluster [OPTIONS] {photos}
  Find everyone in the photos and copy each person's photos to their own folder.
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
 │ *    photos      <dir>  Folder of photos. [required]                                             │
@@ -209,10 +246,10 @@ Goa-Trip-sorted/
 </details>
 
 <details>
-<summary><b><code>tripfaces find --help</code></b></summary>
+<summary><b><code>facefolders find --help</code></b></summary>
 
 ```text
- Usage: tripfaces find [OPTIONS] {photos}
+ Usage: facefolders find [OPTIONS] {photos}
  Copy the photos of specific people, given one or more reference photos of each.
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
 │ *    photos      <dir>  Folder of photos. [required]                                             │
@@ -251,7 +288,7 @@ Goa-Trip-sorted/
 
 </details>
 
-The face cache lives in `~/.cache/tripfaces/` by default. Set `TRIPFACES_CACHE=/some/folder` or use `--cache-dir` to put it elsewhere. Delete it any time to start fresh.
+The face cache lives in `~/.cache/facefolders/` by default. Set `FACEFOLDERS_CACHE=/some/folder` or use `--cache-dir` to put it elsewhere. Delete it any time to start fresh.
 
 ## Tuning the results
 
@@ -269,7 +306,7 @@ Because faces are cached, each retry only takes seconds. In `cluster`, `--thresh
 ## Use it as a Python library
 
 ```python
-from tripfaces import InsightFaceEmbedder, Settings, find_people, sort_by_people
+from facefolders import InsightFaceEmbedder, Settings, find_people, sort_by_people
 
 model = InsightFaceEmbedder()                      # InsightFaceEmbedder(model="buffalo_s", gpu=True)
 
@@ -291,7 +328,7 @@ print(result.groups["priya"][:5])
 Lower-level pieces are available too:
 
 ```python
-from tripfaces import scan_folder, cluster_faces, match_reference
+from facefolders import scan_folder, cluster_faces, match_reference
 
 index, stats = scan_folder("Goa-Trip", model)     # cached faces + embeddings (N x 512)
 people, labels = cluster_faces(index.embeddings, [f.photo for f in index.faces], threshold=0.55)
@@ -324,13 +361,36 @@ Measured on a 4-core cloud CPU with no GPU, using 6-megapixel photos:
 
 A GPU (`--gpu`) or the smaller `--model buffalo_s` should be noticeably faster.
 
+## Privacy and security
+
+- The command line and library run entirely on your computer. Photos are read and copied, never modified, moved or deleted.
+- Face data is cached in `~/.cache/facefolders/` so re-runs are fast. Delete that folder to remove it, or point `FACEFOLDERS_CACHE` somewhere else.
+- Output can never escape the output folder, existing files are never overwritten (a clash becomes `name_copy2.jpg`), and symlinked files are skipped.
+- Very large images are refused, to block "decompression bomb" files.
+- Every change is checked by tests, ruff, bandit and CodeQL, and Dependabot keeps dependencies current.
+
+See [SECURITY.md](SECURITY.md) for the details and how to report a problem.
+
+## Hosting the web version
+
+You can host the web page for friends and family. Pick whichever fits:
+
+| Option | Cost | Good for | Things to know |
+|---|---|---|---|
+| Your own computer (`facefolders serve`) | Free | Personal use | Nothing leaves your computer |
+| Google Cloud Run | Pay per use. The monthly free tier includes 180,000 vCPU-seconds; after that, about $0.000024 per vCPU-second | Occasional use by friends | Scales to zero when idle. Run one instance (`--max-instances 1`), because sessions live in memory |
+| Hugging Face Spaces (Docker) | Free CPU Basic (2 vCPU, 16 GB) is listed, but some new accounts report needing PRO ($9/month) | A public demo link | Slower on 2 vCPUs |
+| Render | $25/month for 1 CPU and 2 GB | Always-on hosting | A fixed monthly bill |
+
+Prices were checked on 23 December 2026 and change over time, so check the providers' pricing pages before deciding. A rough guide: one 1,500-photo session uses around 2,700 vCPU-seconds, so Cloud Run's free tier covers about 65 sessions a month. Whichever you choose, serve it over HTTPS, and remember that your host's own proxies and logs are outside facefolders' control. The InsightFace models are for non-commercial use, so keep a hosted copy free.
+
 ## How it compares
 
-Several open-source projects group photos by face. Here's how `tripfaces` differs:
+Several open-source projects group photos by face. Here's how `facefolders` differs:
 
-| Project | What it is | How tripfaces differs |
+| Project | What it is | How facefolders differs |
 |---|---|---|
-| Immich, PictoPy | Full photo gallery apps with face grouping | tripfaces is a small tool for sorting a folder, not a gallery server or desktop app |
+| Immich, PictoPy | Full photo gallery apps with face grouping | facefolders is a small tool for sorting a folder, not a gallery server or desktop app |
 | LocalLens | Desktop GUI (dlib), Windows and macOS | Adds a CLI and Python API, a newer ArcFace model, and a reference-face mode |
 | SortMoments | InsightFace clustering, GUI and CLI, mainly Windows | Adds reference-face mode, a face cache, pip install and cross-platform tests |
 | face-grouper | CLI with dlib or ArcFace and DBSCAN | Uses average-linkage clustering, which avoids chaining, and adds face previews, a report and resumable scans |
@@ -339,16 +399,17 @@ Several open-source projects group photos by face. Here's how `tripfaces` differ
 ## Development
 
 ```bash
-git clone https://github.com/SujwalBoppana/tripfaces.git
-cd tripfaces
-pip install -e ".[dev]"
+git clone https://github.com/SujwalBoppana/facefolders.git
+cd facefolders
+pip install -e ".[dev,web]"
 
-pytest                     # 23 tests; most use a fake face model and run in seconds
-ruff check src tests
+pytest                     # 35 tests; most use a fake face model and run in seconds
+ruff check src tests scripts
+bandit -q -r src scripts
 python -m build            # builds the wheel and sdist
 ```
 
-- Tests marked `model` use the real InsightFace model. They run automatically once `buffalo_l` is downloaded, or with `TRIPFACES_MODEL_TESTS=1`. Their photos are generated from InsightFace's bundled sample image, so no personal photos live in the repo.
+- Tests marked `model` use the real InsightFace model. They run automatically once `buffalo_l` is downloaded, or with `FACEFOLDERS_MODEL_TESTS=1`. Their photos are generated from InsightFace's bundled sample image, so no personal photos live in the repo.
 - `scripts/evaluate.py` measures clustering quality on any labelled folder (one subfolder per person, such as the LFW dataset). It prints pairwise precision, recall and F1 for each threshold:
 
   ```bash
@@ -358,7 +419,7 @@ python -m build            # builds the wheel and sdist
 Project layout:
 
 ```text
-src/tripfaces/
+src/facefolders/
   cli.py        command line (Typer)
   sorter.py     high-level API: sort_by_people, find_people
   index.py      folder scan + per-photo face cache
@@ -372,16 +433,28 @@ src/tripfaces/
 
 - [ ] Local web page to review groups, merge or split them and name people before copying (FastAPI)
 - [ ] Docker image for a home server or NAS
-- [ ] Publish to PyPI (`pip install tripfaces`); the release workflow is ready
+- [ ] Publish to PyPI (`pip install facefolders`); the release workflow is ready
 - [ ] Faces from videos
 - [ ] Filter by date and place from EXIF
 
 Ideas and pull requests are welcome.
 
+## FAQ
+
+**Can it find all photos of me in a big folder?** Yes. Run `facefolders find <folder> -o <output> -r me=selfie.jpg`, or use **Find people** in the web page.
+
+**Does it upload my photos?** The command line never does. The web page keeps your originals in the browser and sends only smaller copies, which are analysed in memory and discarded. See [Web version](#web-version).
+
+**Does it work with iPhone HEIC photos?** Yes, with `pip install "facefolders[heic]"`. In the web page, HEIC works in browsers that can open it, such as Safari.
+
+**Does it need a GPU?** No. It runs on any recent CPU. A GPU makes it faster.
+
+**Is it like Google Photos face grouping?** It does the same kind of grouping, but on your own computer, and it gives you ordinary folders you can share.
+
 ## Licence and model terms
 
 The code is released under the [MIT licence](LICENSE).
 
-**Model terms:** the InsightFace pretrained models that tripfaces downloads (`buffalo_l`, `buffalo_s`) are provided by the InsightFace project **for non-commercial research use only**. Personal use, such as sorting your own trip photos, fits that. For commercial use, get a licence from InsightFace or plug in a model you are allowed to use through the `Embedder` interface.
+**Model terms:** the InsightFace pretrained models that facefolders downloads (`buffalo_l`, `buffalo_s`) are provided by the InsightFace project **for non-commercial research use only**. Personal use, such as sorting your own trip photos, fits that. For commercial use, get a licence from InsightFace or plug in a model you are allowed to use through the `Embedder` interface.
 
 **Be considerate:** face recognition is personal. Sort photos of people who would be happy for you to do so, and don't use this tool to identify or track people.

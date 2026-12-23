@@ -6,9 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from tripfaces import Settings, cluster_faces, find_people, match_reference, scan_folder, sort_by_people
-from tripfaces.images import find_images, load_image
-from tripfaces.organize import plan_copies
+from facefolders import Settings, cluster_faces, find_people, match_reference, scan_folder, sort_by_people
+from facefolders.images import find_images, load_image
+from facefolders.organize import plan_copies
 
 from .conftest import FakeEmbedder, make_photo
 
@@ -178,3 +178,60 @@ def test_load_image_downscales(tmp_path):
     path = tmp_path / "big.png"
     Image.new("RGB", (4000, 3000)).save(path)
     assert load_image(path, max_side=800).shape[:2] == (600, 800)
+
+
+def test_unsafe_group_names_are_refused(tmp_path):
+    import pytest
+
+    for bad in ["..", "../x", "a/b", "a\\b", "C:", "", " x"]:
+        with pytest.raises(ValueError):
+            plan_copies(tmp_path, tmp_path / "o", {bad: ["a.jpg"]})
+    with pytest.raises(ValueError):
+        plan_copies(tmp_path, tmp_path / "o", {"ok": ["../outside.jpg"]})
+
+
+def test_existing_files_are_never_overwritten(tmp_path):
+    from facefolders.organize import execute
+
+    src = tmp_path / "src"
+    make_photo(src / "a.png", ["red"], seed=1)
+    out = tmp_path / "out"
+    (out / "p").mkdir(parents=True)
+    mine = out / "p" / "a.png"
+    mine.write_bytes(b"my own file with the same name")
+    ops = plan_copies(src, out, {"p": ["a.png"]})
+    assert execute(ops) == (1, 0)
+    assert mine.read_bytes() == b"my own file with the same name"
+    assert (out / "p" / "a_copy2.png").read_bytes() == (src / "a.png").read_bytes()
+    # A second run finds the identical copy and skips it.
+    again = plan_copies(src, out, {"p": ["a.png"]})
+    assert execute(again) == (0, 1)
+    assert sorted(p.name for p in (out / "p").iterdir()) == ["a.png", "a_copy2.png"]
+
+
+def test_symlinked_files_are_skipped(tmp_path):
+    import sys
+
+    import pytest
+
+    if sys.platform == "win32":
+        pytest.skip("creating symlinks needs admin rights on Windows")
+    root = tmp_path / "photos"
+    real = make_photo(tmp_path / "elsewhere" / "secret.png", ["red"])
+    root.mkdir()
+    (root / "link.png").symlink_to(real)
+    make_photo(root / "ok.png", ["red"])
+    assert [p.name for p in find_images(root)] == ["ok.png"]
+
+
+def test_huge_images_are_refused(tmp_path, monkeypatch):
+    import pytest
+    from PIL import Image
+
+    from facefolders import images
+
+    path = tmp_path / "big.png"
+    Image.new("RGB", (300, 300)).save(path)
+    monkeypatch.setattr(images, "MAX_PIXELS", 1000)
+    with pytest.raises(ValueError):
+        load_image(path)

@@ -1,7 +1,7 @@
 """End-to-end tests with the real InsightFace model.
 
 They run when the model is already downloaded (``~/.insightface/models``) or
-when ``TRIPFACES_MODEL_TESTS=1`` is set, and are skipped otherwise.
+when ``FACEFOLDERS_MODEL_TESTS=1`` is set, and are skipped otherwise.
 
 The photos are built from InsightFace's own sample image ``t1.jpg`` (six
 people): each face is cut out with different framing, mirrored, brightened or
@@ -20,12 +20,12 @@ from PIL import Image, ImageEnhance, ImageOps
 insightface = pytest.importorskip("insightface")
 
 MODEL_DIR = Path.home() / ".insightface" / "models" / "buffalo_l"
-if not (MODEL_DIR.exists() or os.environ.get("TRIPFACES_MODEL_TESTS") == "1"):
+if not (MODEL_DIR.exists() or os.environ.get("FACEFOLDERS_MODEL_TESTS") == "1"):
     pytest.skip("InsightFace model not downloaded", allow_module_level=True)
 
 pytestmark = pytest.mark.model
 
-from tripfaces import InsightFaceEmbedder, Settings, find_people, sort_by_people  # noqa: E402
+from facefolders import InsightFaceEmbedder, Settings, find_people, sort_by_people  # noqa: E402
 
 
 @pytest.fixture(scope="module")

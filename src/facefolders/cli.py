@@ -1,4 +1,4 @@
-"""Command line interface: ``tripfaces cluster`` and ``tripfaces find``."""
+"""Command line interface: ``facefolders cluster`` and ``facefolders find``."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ _SAFE = re.compile(r"[^\w\- .]+", re.UNICODE)
 
 def _version(value: bool) -> None:
     if value:
-        console.print(f"tripfaces {__version__}")
+        console.print(f"facefolders {__version__}")
         raise typer.Exit()
 
 
@@ -109,7 +109,9 @@ MinScoreOpt = typer.Option(0.6, help="Minimum face detection confidence (0-1).")
 MinFaceOpt = typer.Option(32.0, help="Ignore faces smaller than this many pixels (background strangers).")
 CacheOpt = typer.Option(None, file_okay=False, help="Where to keep the face cache (default: user cache folder).")
 WorkersOpt = typer.Option(4, help="Threads used to decode photos.")
-LinkOpt = typer.Option(False, "--link", help="Hard-link instead of copying (saves disk space; same drive only).")
+LinkOpt = typer.Option(
+    False, "--link", help="Hard-link instead of copying: no extra space, same drive only. Edits affect the original."
+)
 DryOpt = typer.Option(False, "--dry-run", help="Show what would happen without copying anything.")
 NoPrevOpt = typer.Option(False, "--no-previews", help="Skip face preview images and report.html.")
 FlatOpt = typer.Option(False, "--flat", help="Only look at the top folder, not subfolders.")
@@ -239,6 +241,33 @@ def find(
         )
     )
     _print_result(result, secs, dry_run)
+
+
+@app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", help="Address to listen on. Use 0.0.0.0 inside Docker or on a server."),
+    port: int = typer.Option(8000, help="Port to listen on."),
+    ttl: int = typer.Option(30, help="Minutes before an idle session's face data is deleted."),
+    model: str = ModelOpt,
+    gpu: bool = GpuOpt,
+) -> None:
+    """Start the web version: a page where you pick photos and save sorted folders.
+
+    On your own computer nothing leaves it. On a server, the browser uploads only
+    downscaled copies, which are analysed in memory and never saved.
+    """
+    try:
+        import uvicorn
+
+        from .web import Limits, create_app
+    except ImportError:
+        console.print('The web version needs extra packages: pip install "facefolders[web]"')
+        raise typer.Exit(1) from None
+    web_app = create_app(InsightFaceEmbedder(model=model, gpu=gpu), Limits(ttl_seconds=ttl * 60))
+    shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host  # nosec B104
+    console.print(f"facefolders web is running at http://{shown}:{port}")
+    # access_log=False: request paths would only hold random ids, but keep logs quiet anyway.
+    uvicorn.run(web_app, host=host, port=port, access_log=False, log_level="warning")
 
 
 if __name__ == "__main__":  # pragma: no cover

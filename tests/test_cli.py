@@ -6,7 +6,7 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from tripfaces import cli
+from facefolders import cli
 
 from .conftest import FakeEmbedder, make_photo
 
@@ -16,7 +16,7 @@ runner = CliRunner()
 @pytest.fixture(autouse=True)
 def fake_model(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "InsightFaceEmbedder", lambda **kw: FakeEmbedder())
-    monkeypatch.setenv("TRIPFACES_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("FACEFOLDERS_CACHE", str(tmp_path / "cache"))
 
 
 def test_cluster_command(trip, tmp_path):
@@ -66,4 +66,4 @@ def test_parse_references(tmp_path):
 
 def test_version():
     r = runner.invoke(cli.app, ["--version"])
-    assert r.exit_code == 0 and "tripfaces" in r.output
+    assert r.exit_code == 0 and "facefolders" in r.output

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>facefolders: sort photos into folders by face</title>
+<meta name="description" content="Sort trip and event photos into one folder per person, or find every photo of someone from a reference photo. Your original photos stay on your device.">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>facefolders</h1>
+  <p class="lead">Sort a folder of photos into one folder per person, or find every photo of someone.</p>
+</header>
+
+<main>
+  <section class="privacy" aria-label="How your photos are handled">
+    <strong>Your photos stay yours.</strong>
+    <ul>
+      <li>Your original photos never leave your device. Your browser sends a smaller copy of each one to be analysed.</li>
+      <li>Each copy is read in memory and thrown away straight after its faces are found. Photos are never saved to disk.</li>
+      <li>Only face positions and face fingerprints are kept, in memory, for this session. They're deleted when you finish, press "Delete now" or close this tab, and automatically after <span id="ttl">30</span> minutes.</li>
+      <li>Your sorted folders are put together in your browser, so photos aren't sent back to you over the internet.</li>
+    </ul>
+  </section>
+
+  <section id="step-pick" class="card">
+    <h2><span class="num">1</span> Choose your photos</h2>
+    <div id="drop" class="drop">
+      <p>Drag a folder or photos here, or</p>
+      <label class="btn">Choose a folder<input id="pick-folder" type="file" webkitdirectory multiple hidden></label>
+      <label class="btn ghost">Choose photos<input id="pick-files" type="file" accept="image/*" multiple hidden></label>
+    </div>
+    <p id="picked" class="muted"></p>
+
+    <div class="modes" role="radiogroup" aria-label="What to do">
+      <label><input type="radio" name="mode" value="cluster" checked> <b>Everyone</b>: make a folder for each person found</label>
+      <label><input type="radio" name="mode" value="find"> <b>Find people</b>: only the people in my reference photos</label>
+    </div>
+
+    <div id="refs" class="refs" hidden>
+      <p>Add one or more clear photos of each person. Two or three per person works best.</p>
+      <div id="ref-list"></div>
+      <div class="ref-add">
+        <input id="ref-name" type="text" placeholder="Name, e.g. Priya" maxlength="60">
+        <label class="btn ghost">Add photo(s)<input id="ref-files" type="file" accept="image/*" multiple hidden></label>
+      </div>
+    </div>
+
+    <details class="advanced">
+      <summary>Settings</summary>
+      <label>Grouping strictness <input id="threshold" type="range" min="0.35" max="0.75" step="0.05" value="0.55"> <span id="threshold-val">0.55</span></label>
+      <p class="muted small">Lower: fewer mix-ups but people may be split. Higher: fewer splits but people may be mixed.</p>
+      <label>Match strictness (Find people) <input id="find-threshold" type="range" min="0.25" max="0.6" step="0.05" value="0.4"> <span id="find-threshold-val">0.40</span></label>
+      <label>Only make a folder for people in at least <input id="min-photos" type="number" min="1" max="50" value="2"> photos</label>
+    </details>
+
+    <button id="start" class="btn primary" disabled>Sort my photos</button>
+  </section>
+
+  <section id="step-run" class="card" hidden>
+    <h2><span class="num">2</span> Finding faces</h2>
+    <progress id="progress" value="0" max="1"></progress>
+    <p id="progress-text" class="muted"></p>
+    <button id="cancel" class="btn ghost">Cancel</button>
+  </section>
+
+  <section id="step-results" class="card" hidden>
+    <h2><span class="num">3</span> Name people and save</h2>
+    <p class="muted">Type a name for anyone you recognise. Then save the folders to your computer.</p>
+    <div id="people" class="people"></div>
+    <div class="save">
+      <button id="save-folder" class="btn primary">Save to a folder</button>
+      <button id="save-zip" class="btn">Download ZIP</button>
+      <button id="regroup" class="btn ghost">Group again with new settings</button>
+      <button id="delete" class="btn danger">Delete now</button>
+    </div>
+    <p id="save-text" class="muted"></p>
+  </section>
+
+  <p id="error" class="error" role="alert" hidden></p>
+</main>
+
+<footer>
+  <p>Open source: facefolders. Face detection by InsightFace models, for personal, non-commercial use. Please only sort photos of people who are happy for you to do so.</p>
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

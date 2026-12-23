@@ -3,7 +3,7 @@ requires = ["hatchling>=1.18"]
 build-backend = "hatchling.build"
 
 [project]
-name = "tripfaces"
+name = "facefolders"
 version = "0.1.0"
 description = "Sort a folder of trip photos into folders by the people in them, locally, with InsightFace."
 readme = "README.md"
@@ -20,7 +20,7 @@ classifiers = [
 ]
 dependencies = [
   "numpy>=1.23",
-  "pillow>=9.5",
+  "pillow>=10.3",
   "scikit-learn>=1.2",
   "insightface>=0.7.3",
   "onnxruntime>=1.16",
@@ -30,19 +30,20 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/SujwalBoppana/tripfaces"
-Issues = "https://github.com/SujwalBoppana/tripfaces/issues"
-Changelog = "https://github.com/SujwalBoppana/tripfaces/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/SujwalBoppana/facefolders"
+Issues = "https://github.com/SujwalBoppana/facefolders/issues"
+Changelog = "https://github.com/SujwalBoppana/facefolders/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 heic = ["pillow-heif>=0.13"]
-dev = ["pytest>=7", "ruff>=0.4", "build", "twine"]
+web = ["fastapi>=0.100", "uvicorn>=0.23"]
+dev = ["pytest>=7", "ruff>=0.4", "build", "twine", "httpx", "fastapi>=0.100", "uvicorn>=0.23"]
 
 [project.scripts]
-tripfaces = "tripfaces.cli:app"
+facefolders = "facefolders.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/tripfaces"]
+packages = ["src/facefolders"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
