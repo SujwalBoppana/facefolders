@@ -29,9 +29,14 @@ dependencies = [
   "rich>=13",
 ]
 
+[project.urls]
+Homepage = "https://github.com/SujwalBoppana/tripfaces"
+Issues = "https://github.com/SujwalBoppana/tripfaces/issues"
+Changelog = "https://github.com/SujwalBoppana/tripfaces/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 heic = ["pillow-heif>=0.13"]
-dev = ["pytest>=7", "ruff>=0.4"]
+dev = ["pytest>=7", "ruff>=0.4", "build", "twine"]
 
 [project.scripts]
 tripfaces = "tripfaces.cli:app"

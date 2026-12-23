@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 300" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+    <style>
+      .box{rx:12;stroke-width:1.5}
+      .t{font-size:15px;font-weight:600;fill:#111827}
+      .s{font-size:12px;fill:#4b5563}
+      .line{stroke:#6b7280;stroke-width:1.8;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="980" height="300" fill="#ffffff"/>
+
+  <!-- input -->
+  <rect class="box" x="20" y="100" width="140" height="90" fill="#eff6ff" stroke="#3b82f6"/>
+  <text class="t" x="90" y="135" text-anchor="middle">Photo folder</text>
+  <text class="s" x="90" y="156" text-anchor="middle">JPG · PNG · HEIC</text>
+  <text class="s" x="90" y="173" text-anchor="middle">1,000s of photos</text>
+
+  <!-- scan -->
+  <rect class="box" x="200" y="100" width="160" height="90" fill="#f5f3ff" stroke="#8b5cf6"/>
+  <text class="t" x="280" y="128" text-anchor="middle">Detect faces</text>
+  <text class="s" x="280" y="149" text-anchor="middle">InsightFace (SCRFD)</text>
+  <text class="s" x="280" y="166" text-anchor="middle">EXIF rotate, downscale</text>
+  <text class="s" x="280" y="183" text-anchor="middle">skip tiny / weak faces</text>
+
+  <!-- embed -->
+  <rect class="box" x="400" y="100" width="160" height="90" fill="#f5f3ff" stroke="#8b5cf6"/>
+  <text class="t" x="480" y="128" text-anchor="middle">Embed</text>
+  <text class="s" x="480" y="149" text-anchor="middle">ArcFace, 512 numbers</text>
+  <text class="s" x="480" y="166" text-anchor="middle">per face</text>
+
+  <!-- cache -->
+  <rect class="box" x="400" y="225" width="160" height="56" fill="#fefce8" stroke="#eab308"/>
+  <text class="t" x="480" y="249" text-anchor="middle">Face cache</text>
+  <text class="s" x="480" y="268" text-anchor="middle">re-runs take seconds</text>
+  <path class="line" d="M480,190 L480,222"/>
+
+  <!-- cluster -->
+  <rect class="box" x="610" y="30" width="170" height="90" fill="#ecfdf5" stroke="#10b981"/>
+  <text class="t" x="695" y="60" text-anchor="middle">cluster</text>
+  <text class="s" x="695" y="81" text-anchor="middle">group everyone</text>
+  <text class="s" x="695" y="98" text-anchor="middle">(cosine, avg. linkage)</text>
+
+  <!-- find -->
+  <rect class="box" x="610" y="170" width="170" height="90" fill="#ecfdf5" stroke="#10b981"/>
+  <text class="t" x="695" y="200" text-anchor="middle">find</text>
+  <text class="s" x="695" y="221" text-anchor="middle">match reference photos</text>
+  <text class="s" x="695" y="238" text-anchor="middle">(similarity threshold)</text>
+
+  <!-- output -->
+  <rect class="box" x="820" y="90" width="140" height="110" fill="#fff7ed" stroke="#f97316"/>
+  <text class="t" x="890" y="120" text-anchor="middle">Copies</text>
+  <text class="s" x="890" y="141" text-anchor="middle">a folder per person</text>
+  <text class="s" x="890" y="158" text-anchor="middle">manifest.csv</text>
+  <text class="s" x="890" y="175" text-anchor="middle">report.html</text>
+  <text class="s" x="890" y="192" text-anchor="middle">originals untouched</text>
+
+  <path class="line" d="M160,145 L197,145"/>
+  <path class="line" d="M360,145 L397,145"/>
+  <path class="line" d="M560,135 C585,135 585,75 607,75"/>
+  <path class="line" d="M560,155 C585,155 585,215 607,215"/>
+  <path class="line" d="M780,75 C800,75 800,130 817,130"/>
+  <path class="line" d="M780,215 C800,215 800,165 817,165"/>
+</svg>
