@@ -77,8 +77,9 @@ def test_sessions_expire(tmp_path):
         job = c.post("/api/jobs").json()["job"]
         assert job in app.state.jobs
         time.sleep(1.2)
-        assert app.state.sweep() == 1
+        app.state.sweep()  # the background sweeper may already have removed it
         assert job not in app.state.jobs
+        assert c.post(f"/api/jobs/{job}/cluster", json={}).status_code == 404
 
 
 def test_nothing_written_to_disk(client, tmp_path, monkeypatch):
