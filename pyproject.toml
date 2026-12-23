@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tripfaces"
+version = "0.1.0"
+description = "Sort a folder of trip photos into folders by the people in them, locally, with InsightFace."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Sujwal Boppana" }]
+keywords = ["face recognition", "face clustering", "photos", "insightface", "arcface", "cli"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Topic :: Multimedia :: Graphics",
+  "Environment :: Console",
+]
+dependencies = [
+  "numpy>=1.23",
+  "pillow>=9.5",
+  "scikit-learn>=1.2",
+  "insightface>=0.7.3",
+  "onnxruntime>=1.16",
+  "opencv-python-headless>=4.7",
+  "typer>=0.9",
+  "rich>=13",
+]
+
+[project.optional-dependencies]
+heic = ["pillow-heif>=0.13"]
+dev = ["pytest>=7", "ruff>=0.4"]
+
+[project.scripts]
+tripfaces = "tripfaces.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tripfaces"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["model: needs the real InsightFace model (downloads ~280 MB on first run)"]
+filterwarnings = ["ignore::FutureWarning", "ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["UP006", "UP007", "UP035", "UP045", "B008"]

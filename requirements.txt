@@ -1,0 +1,9 @@
+# Same as pyproject.toml; handy for `pip install -r requirements.txt`
+numpy>=1.23
+pillow>=9.5
+scikit-learn>=1.2
+insightface>=0.7.3
+onnxruntime>=1.16
+opencv-python-headless>=4.7
+typer>=0.9
+rich>=13
