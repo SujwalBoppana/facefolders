@@ -1,7 +1,7 @@
 # facefolders web version.
 #   docker build -t facefolders .
 #   docker run -p 8080:8080 facefolders        # then open http://localhost:8080
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PORT=8080
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential libgl1 libglib2.0-0 \
