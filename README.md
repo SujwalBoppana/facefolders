@@ -30,10 +30,28 @@ facefolders cluster ~/Pictures/Goa-Trip -o ~/Pictures/Goa-Trip-sorted   # everyo
 facefolders find    ~/Pictures/Goa-Trip -o ~/Pictures/Me -r me=selfie.jpg # just one person
 ```
 
+## Demo videos
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/videos/facefolders-showcase.mp4"><img src="docs/videos/facefolders-showcase.png" alt="Play the facefolders showcase video" width="100%"></a><br>
+      <b>What it does</b> (1 min 16 s)
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/videos/facefolders-developer-setup.mp4"><img src="docs/videos/facefolders-developer-setup.png" alt="Play the developer setup video" width="100%"></a><br>
+      <b>Developer setup</b> (2 min 47 s)
+    </td>
+  </tr>
+</table>
+
+Click a picture to play the video. The faces are cartoons. The terminal output in the developer video comes from real runs, and the test photos behind them aren't shown.
+
 ---
 
 ## Contents
 
+- [Demo videos](#demo-videos)
 - [Features](#features)
 - [Install](#install)
 - [Quick start](#quick-start)

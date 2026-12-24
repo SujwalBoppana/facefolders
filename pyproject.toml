@@ -42,6 +42,9 @@ dev = ["pytest>=7", "ruff>=0.4", "build", "twine", "httpx", "fastapi>=0.100", "u
 [project.scripts]
 facefolders = "facefolders.cli:app"
 
+[tool.hatch.build.targets.sdist]
+exclude = ["docs/videos"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/facefolders"]
 
