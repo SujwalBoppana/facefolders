@@ -34,7 +34,7 @@ class Settings:
     min_score: float = 0.6  # detector confidence
     min_face: float = 32.0  # ignore faces smaller than this (px, after downscale)
     cache_dir: Path | None = None
-    workers: int = 4
+    workers: int = 0  # photos processed at once; 0 = what the embedder was set up for
     recursive: bool = True
     link: bool = False  # hard-link instead of copy where possible
     dry_run: bool = False

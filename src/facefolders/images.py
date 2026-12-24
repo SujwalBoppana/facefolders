@@ -100,6 +100,7 @@ def load_image(path: Path, max_side: int = 1600) -> np.ndarray:
         im = ImageOps.exif_transpose(im)
         im = im.convert("RGB")
         if max_side and max(im.size) > max_side:
-            im.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+            # draft() already shrank it most of the way, so a bilinear step is enough (and faster)
+            im.thumbnail((max_side, max_side), Image.Resampling.BILINEAR)
         rgb = np.asarray(im, dtype=np.uint8)
     return np.ascontiguousarray(rgb[:, :, ::-1])

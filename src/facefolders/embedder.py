@@ -7,6 +7,7 @@ clustering or file-copying code.
 
 from __future__ import annotations
 
+import os
 import threading
 import warnings
 from dataclasses import dataclass
@@ -50,6 +51,11 @@ def normalise(vec: np.ndarray) -> np.ndarray:
     return vec / norm if norm > 0 else vec
 
 
+def auto_workers(gpu: bool = False) -> int:
+    """How many photos to process at once: one per CPU core, or 2 on a GPU."""
+    return 2 if gpu else max(1, min(os.cpu_count() or 1, 16))
+
+
 def _import_help(exc: ImportError) -> str:
     """Turn an import failure into advice. The real cause is often OpenCV, not InsightFace."""
     msg = str(exc)
@@ -69,6 +75,11 @@ class InsightFaceEmbedder:
     The model pack (``buffalo_l`` by default, ~280 MB) downloads to
     ``~/.insightface`` on first use. ``buffalo_s`` is smaller and faster but a
     little less accurate.
+
+    ``workers`` is how many photos you will run through :meth:`detect` at the
+    same time (from several threads). The CPU cores are shared between them:
+    one model in memory, run several times in parallel, is about twice as fast
+    as one run using every core, because a single run can't keep them all busy.
     """
 
     def __init__(
@@ -77,8 +88,10 @@ class InsightFaceEmbedder:
         det_size: int = 640,
         gpu: bool = False,
         providers: Sequence[str] | None = None,
+        workers: int = 1,
     ) -> None:
         self.model = model
+        self.workers = max(1, int(workers))
         self.det_size = det_size
         self.gpu = gpu
         self._providers = list(providers) if providers else None
@@ -120,13 +133,22 @@ class InsightFaceEmbedder:
         except ImportError as exc:
             raise RuntimeError(_import_help(exc)) from exc
         providers = self._choose_providers()
+        kwargs = {}
+        if self.workers > 1:
+            import onnxruntime as ort
+
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = max(1, (os.cpu_count() or 1) // self.workers)
+            opts.inter_op_num_threads = 1
+            kwargs["sess_options"] = opts
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            app = FaceAnalysis(
-                name=self.model,
-                providers=providers,
-                allowed_modules=["detection", "recognition"],
-            )
+            try:
+                app = FaceAnalysis(
+                    name=self.model, providers=providers, allowed_modules=["detection", "recognition"], **kwargs
+                )
+            except TypeError:  # an older insightface that doesn't pass session options through
+                app = FaceAnalysis(name=self.model, providers=providers, allowed_modules=["detection", "recognition"])
             app.prepare(
                 ctx_id=0 if providers[0] != "CPUExecutionProvider" else -1,
                 det_size=(self.det_size, self.det_size),
@@ -134,18 +156,22 @@ class InsightFaceEmbedder:
         return app
 
     def detect(self, image: np.ndarray) -> list[DetectedFace]:
+        """Find the faces in a BGR image. Safe to call from several threads at once."""
         app = self._load()
+        from insightface.utils import face_align
+
+        det, rec = app.det_model, app.models["recognition"]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # skimage deprecation noise in face_align
-            faces = app.get(image)
+            boxes, points = det.detect(image, max_num=0, metric="default")
+            if boxes.shape[0] == 0:
+                return []
+            size = rec.input_size[0]
+            crops = [face_align.norm_crop(image, landmark=points[i], image_size=size) for i in range(boxes.shape[0])]
+            # One recognition run for every face in the photo, instead of one run per face.
+            feats = np.asarray(rec.get_feat(crops), dtype=np.float32).reshape(len(crops), -1)
         out = []
-        for f in faces:
-            x1, y1, x2, y2 = (float(v) for v in f.bbox)
-            out.append(
-                DetectedFace(
-                    bbox=(x1, y1, x2, y2),
-                    score=float(f.det_score),
-                    embedding=normalise(f.normed_embedding),
-                )
-            )
+        for i in range(boxes.shape[0]):
+            x1, y1, x2, y2 = (float(v) for v in boxes[i, :4])
+            out.append(DetectedFace(bbox=(x1, y1, x2, y2), score=float(boxes[i, 4]), embedding=normalise(feats[i])))
         return out

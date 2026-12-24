@@ -187,13 +187,14 @@ def scan_folder(
     max_side: int = 1600,
     exclude: Iterable[Path] = (),
     recursive: bool = True,
-    workers: int = 4,
+    workers: int = 0,
     save_every: int = 50,
     progress: ProgressFn | None = None,
 ) -> tuple[FaceIndex, ScanStats]:
     """Detect and embed every face under ``root``, reusing cached results.
 
-    ``progress(done, total, photo)`` is called after each photo. Results are
+    ``workers`` photos are processed at once (0: the embedder's ``workers``,
+    or 1). ``progress(done, total, photo)`` is called after each photo. Results are
     saved every ``save_every`` photos, so an interrupted scan resumes where it
     stopped.
     """
@@ -217,41 +218,45 @@ def scan_folder(
         else:
             todo.append((path, rel, st))
 
-    def _load(item):
+    def _process(item):
+        """Open one photo and find its faces. Runs in a worker thread."""
         path = item[0]
         try:
-            return load_image(path, max_side=max_side), None
+            image = load_image(path, max_side=max_side)
         except Exception as exc:  # unreadable or corrupt file
-            return None, f"{type(exc).__name__}: {exc}"
+            return [], f"{type(exc).__name__}: {exc}"
+        try:
+            found = embedder.detect(image)
+        except Exception as exc:
+            return [], f"{type(exc).__name__}: {exc}"
+        faces = [
+            {
+                "bbox": [round(float(v), 1) for v in f.bbox],
+                "score": round(float(f.score), 4),
+                "emb": np.asarray(f.embedding, dtype=np.float32),
+            }
+            for f in found
+        ]
+        return faces, None
 
+    if workers <= 0:
+        workers = int(getattr(embedder, "workers", 1) or 1)
     since_save = 0
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        # Decode a few images ahead of the model, but never all of them at once.
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        # Several photos are opened and searched at once. Results are taken in
+        # order, and only a few photos are in flight, so memory stays low.
         pending: deque = deque()
         it = iter(todo)
         for item in it:
-            pending.append((item, pool.submit(_load, item)))
+            pending.append((item, pool.submit(_process, item)))
             if len(pending) >= workers * 2:
                 break
         while pending:
             (path, rel, st), fut = pending.popleft()
             nxt = next(it, None)
             if nxt is not None:
-                pending.append((nxt, pool.submit(_load, nxt)))
-            image, error = fut.result()
-            faces: list[dict] = []
-            if image is not None:
-                try:
-                    for f in embedder.detect(image):
-                        faces.append(
-                            {
-                                "bbox": [round(float(v), 1) for v in f.bbox],
-                                "score": round(float(f.score), 4),
-                                "emb": np.asarray(f.embedding, dtype=np.float32),
-                            }
-                        )
-                except Exception as exc:
-                    error = f"{type(exc).__name__}: {exc}"
+                pending.append((nxt, pool.submit(_process, nxt)))
+            faces, error = fut.result()
             if error:
                 stats.failed += 1
             else:

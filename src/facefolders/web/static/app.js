@@ -138,6 +138,8 @@ async function run() {
   try {
     const job = await api("POST", "/api/jobs");
     state.job = job.job; state.maxSide = job.max_side;
+    // Keep the server busy: send a few more photos at once than it analyses at once.
+    const inFlight = Math.max(3, Math.min(10, (job.parallel || 2) + 2));
     $("ttl").textContent = Math.round(job.ttl_seconds / 60);
 
     for (const r of state.refs) {
@@ -151,7 +153,7 @@ async function run() {
 
     const total = state.photos.length, started = Date.now();
     let done = 0, failed = 0, undecodable = 0;
-    await pool(state.photos, 3, async (p) => {
+    await pool(state.photos, inFlight, async (p) => {
       const small = await downscale(p.file, state.maxSide);
       if (!small) undecodable++;
       try {

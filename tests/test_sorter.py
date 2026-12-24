@@ -266,3 +266,65 @@ def test_import_errors_explain_the_real_cause():
     msg = _import_help(ImportError("libxcb.so.1: cannot open shared object file"))
     assert "opencv-python-headless" in msg
     assert "insightface" in _import_help(ImportError("No module named 'insightface'"))
+
+
+class _SlowEmbedder(FakeEmbedder):
+    """Records how many photos are being searched at the same moment."""
+
+    def __init__(self, workers: int = 1) -> None:
+        super().__init__()
+        import threading
+
+        self.workers = workers
+        self._now = 0
+        self.most_at_once = 0
+        self._lock = threading.Lock()
+
+    def detect(self, image):
+        import time
+
+        with self._lock:
+            self._now += 1
+            self.most_at_once = max(self.most_at_once, self._now)
+        time.sleep(0.05)
+        try:
+            return super().detect(image)
+        finally:
+            with self._lock:
+                self._now -= 1
+
+
+def test_photos_are_processed_in_parallel_with_the_same_result(trip, tmp_path):
+    serial = _SlowEmbedder(workers=1)
+    a, _ = scan_folder(trip, serial, cache_dir=tmp_path / "c1")
+    assert serial.most_at_once == 1
+    parallel = _SlowEmbedder(workers=4)  # workers=0 (the default) follows the embedder
+    b, stats = scan_folder(trip, parallel, cache_dir=tmp_path / "c2")
+    assert parallel.most_at_once > 1
+    assert stats.processed == len(a.photos)
+    assert [(f.photo, f.bbox) for f in a.faces] == [(f.photo, f.bbox) for f in b.faces]
+    assert np.allclose(a.embeddings, b.embeddings)
+
+
+def test_parallel_model_runs_share_the_cpu_cores(monkeypatch):
+    import insightface.app
+
+    import facefolders.embedder as emb
+
+    seen = {}
+
+    class FakeFaceAnalysis:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+
+        def prepare(self, **kwargs):
+            pass
+
+    monkeypatch.setattr(insightface.app, "FaceAnalysis", FakeFaceAnalysis)
+    monkeypatch.setattr(emb.os, "cpu_count", lambda: 8)
+    emb.InsightFaceEmbedder(workers=4, providers=["CPUExecutionProvider"]).load()
+    assert seen["sess_options"].intra_op_num_threads == 2
+    seen.clear()
+    emb.InsightFaceEmbedder(providers=["CPUExecutionProvider"]).load()  # one at a time: onnxruntime's own default
+    assert "sess_options" not in seen
+    assert emb.auto_workers() == 8 and emb.auto_workers(gpu=True) == 2

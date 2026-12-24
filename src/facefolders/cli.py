@@ -14,7 +14,7 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, T
 from rich.table import Table
 
 from . import __version__
-from .embedder import InsightFaceEmbedder
+from .embedder import InsightFaceEmbedder, auto_workers
 from .images import IMAGE_EXTENSIONS
 from .sorter import NO_FACES, UNKNOWN, Result, Settings, find_people, sort_by_people
 
@@ -108,7 +108,7 @@ MaxSideOpt = typer.Option(1600, help="Downscale photos to this many pixels on th
 MinScoreOpt = typer.Option(0.6, help="Minimum face detection confidence (0-1).")
 MinFaceOpt = typer.Option(32.0, help="Ignore faces smaller than this many pixels (background strangers).")
 CacheOpt = typer.Option(None, file_okay=False, help="Where to keep the face cache (default: user cache folder).")
-WorkersOpt = typer.Option(4, help="Threads used to decode photos.")
+WorkersOpt = typer.Option(0, help="Photos processed at the same time. 0 = one per CPU core.")
 LinkOpt = typer.Option(
     False, "--link", help="Hard-link instead of copying: no extra space, same drive only. Edits affect the original."
 )
@@ -140,8 +140,9 @@ def cluster(
     flat: bool = FlatOpt,
 ) -> None:
     """Find everyone in the photos and copy each person's photos to their own folder."""
+    workers = workers or auto_workers(gpu)
     settings = _common_settings(max_side, min_score, min_face, cache_dir, workers, link, dry_run, no_previews, flat)
-    embedder = InsightFaceEmbedder(model=model, gpu=gpu)
+    embedder = InsightFaceEmbedder(model=model, gpu=gpu, workers=workers)
     result, secs = _run_with_progress(
         lambda progress: sort_by_people(
             photos,
@@ -233,8 +234,9 @@ def find(
     references = parse_references(ref, refs_dir)
     if not references:
         raise typer.BadParameter("Give at least one --ref or --refs folder.")
+    workers = workers or auto_workers(gpu)
     settings = _common_settings(max_side, min_score, min_face, cache_dir, workers, link, dry_run, no_previews, flat)
-    embedder = InsightFaceEmbedder(model=model, gpu=gpu)
+    embedder = InsightFaceEmbedder(model=model, gpu=gpu, workers=workers)
     result, secs = _run_with_progress(
         lambda progress: find_people(
             photos, out, embedder, references, threshold=threshold, settings=settings, progress=progress
@@ -263,10 +265,11 @@ def serve(
     except ImportError:
         console.print('The web version needs extra packages: pip install "facefolders[web]"')
         raise typer.Exit(1) from None
-    embedder = InsightFaceEmbedder(model=model, gpu=gpu)
+    workers = auto_workers(gpu)
+    embedder = InsightFaceEmbedder(model=model, gpu=gpu, workers=workers)
     console.print("Loading the face model (the first run downloads about 280 MB)...")
     embedder.load()
-    web_app = create_app(embedder, Limits(ttl_seconds=ttl * 60))
+    web_app = create_app(embedder, Limits(ttl_seconds=ttl * 60, concurrent_inference=workers))
     shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host  # nosec B104
     console.print(f"facefolders web is running at http://{shown}:{port}")
     # access_log=False: request paths would only hold random ids, but keep logs quiet anyway.
