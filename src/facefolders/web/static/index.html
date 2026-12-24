@@ -42,7 +42,7 @@
       <p>Add one or more clear photos of each person. Two or three per person works best.</p>
       <div id="ref-list"></div>
       <div class="ref-add">
-        <input id="ref-name" type="text" placeholder="Name, e.g. Priya" maxlength="60">
+        <input id="ref-name" type="text" placeholder="Name (optional), e.g. Priya" maxlength="60">
         <label class="btn ghost">Add photo(s)<input id="ref-files" type="file" accept="image/*" multiple hidden></label>
       </div>
     </div>
@@ -56,6 +56,7 @@
     </details>
 
     <button id="start" class="btn primary" disabled>Sort my photos</button>
+    <p id="start-hint" class="muted small" aria-live="polite">Choose a folder or photos to start.</p>
   </section>
 
   <section id="step-run" class="card" hidden>

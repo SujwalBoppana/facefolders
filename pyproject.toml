@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "facefolders"
-version = "0.1.1"
+version = "0.1.2"
 description = "Sort a folder of trip photos into folders by the people in them, locally, with InsightFace."
 readme = "README.md"
 requires-python = ">=3.10"

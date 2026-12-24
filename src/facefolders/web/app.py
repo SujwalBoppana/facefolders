@@ -47,6 +47,28 @@ WEB_MAX_PIXELS = 50_000_000
 
 STATIC = Path(__file__).parent / "static"
 
+# Set the page's file types ourselves. Python guesses them from the operating
+# system, and many Windows PCs map .js to text/plain in the registry. Browsers
+# then refuse to run the page's script (we send nosniff), so nothing works.
+STATIC_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+}
+
+
+class _StaticFiles(StaticFiles):
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        media_type = STATIC_TYPES.get(Path(full_path).suffix.lower())
+        if media_type:
+            response.media_type = media_type
+            response.headers["content-type"] = media_type
+        return response
+
 
 @dataclass
 class Job:
@@ -334,13 +356,13 @@ def create_app(embedder: Optional[Embedder] = None, limits: Optional[Limits] = N
 
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(STATIC / "index.html")
+        return FileResponse(STATIC / "index.html", media_type=STATIC_TYPES[".html"])
 
     @app.exception_handler(HTTPException)
     async def http_error(_request: Request, exc: HTTPException):
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", _StaticFiles(directory=STATIC), name="static")
     return app
 
 

@@ -132,6 +132,7 @@ This prints your Python and package versions, and runs a quick face-detection se
 - **Intel Mac:** recent `onnxruntime` releases only ship Apple Silicon builds. If the install fails, use Python 3.11 or 3.12, which can still pick up an older Intel build.
 - **macOS (Apple Silicon):** works on CPU out of the box. For GPU, try `--gpu`, which uses CoreML when your `onnxruntime` build includes it.
 - **NVIDIA GPU:** `pip uninstall onnxruntime && pip install onnxruntime-gpu`, then add `--gpu`.
+- **The "Sort my photos" button stays grey in the web version:** update to 0.1.2 or newer (`pip install -U "facefolders[web] @ git+https://github.com/SujwalBoppana/facefolders.git"`). Older versions were blocked by the browser on many Windows PCs. The line under the button says what's still needed.
 - **The first run seems stuck:** it's downloading the face model (about 280 MB) to `~/.insightface`. Later runs start straight away.
 - **Someone is missing from the results:** people need to appear in at least 2 photos to get a folder (`--min-photos`). Everyone else is in `_unknown`.
 

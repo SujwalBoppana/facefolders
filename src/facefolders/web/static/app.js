@@ -16,15 +16,20 @@ const IMAGE_RE = /\.(jpe?g|png|webp|bmp|gif|tiff?|heic|heif|avif)$/i;
 
 // ---------- picking ----------
 function addFiles(list) {
+  let added = 0, skipped = 0;
   for (const f of list) {
-    if (!(f.type.startsWith("image/") || IMAGE_RE.test(f.name))) continue;
+    if (!(f.type.startsWith("image/") || IMAGE_RE.test(f.name))) { skipped++; continue; }
     state.photos.push({ id: "p" + state.photos.length, file: f, path: f.webkitRelativePath || f.name, scale: null });
+    added++;
   }
-  $("picked").textContent = state.photos.length ? `${state.photos.length} photos selected.` : "";
+  let text = state.photos.length ? `${plural(state.photos.length, "photo")} selected.` : "";
+  if (!added && skipped) text = `No photos found in what you chose (${plural(skipped, "file")} skipped). Pick JPG, PNG, WEBP or HEIC photos.`;
+  $("picked").textContent = text;
   updateStart();
 }
-$("pick-folder").addEventListener("change", (e) => addFiles(e.target.files));
-$("pick-files").addEventListener("change", (e) => addFiles(e.target.files));
+for (const id of ["pick-folder", "pick-files"]) {
+  $(id).addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+}
 
 const drop = $("drop");
 drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
@@ -53,13 +58,19 @@ drop.addEventListener("drop", async (e) => {
 });
 
 function mode() { return document.querySelector("input[name=mode]:checked").value; }
-document.querySelectorAll("input[name=mode]").forEach((r) =>
-  r.addEventListener("change", () => { $("refs").hidden = mode() !== "find"; updateStart(); }));
+function syncMode() { $("refs").hidden = mode() !== "find"; updateStart(); }
+document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener("change", syncMode));
+// Browsers can restore the last choice after a reload, so match the page to it.
+window.addEventListener("pageshow", syncMode);
 
 $("ref-files").addEventListener("change", (e) => {
-  const name = $("ref-name").value.trim();
-  if (!name) { showError("Type the person's name first, then add their photo."); e.target.value = ""; return; }
-  for (const f of e.target.files) state.refs.push({ name, file: f });
+  const typed = $("ref-name").value.trim();
+  for (const f of e.target.files) {
+    // No name typed: use the photo's file name, which can be changed later.
+    const name = typed || f.name.replace(/\.[^.]+$/, "").slice(0, 60) || "Person";
+    state.refs.push({ name, file: f });
+  }
+  hideError();
   e.target.value = ""; $("ref-name").value = "";
   renderRefs(); updateStart();
 });
@@ -75,7 +86,11 @@ function renderRefs() {
   });
 }
 function updateStart() {
-  $("start").disabled = !state.photos.length || (mode() === "find" && !state.refs.length);
+  let why = "";
+  if (!state.photos.length) why = "Choose a folder or photos to start.";
+  else if (mode() === "find" && !state.refs.length) why = "Add a photo of each person you want to find.";
+  $("start").disabled = Boolean(why);
+  $("start-hint").textContent = why;
 }
 for (const [id, out, digits] of [["threshold", "threshold-val", 2], ["find-threshold", "find-threshold-val", 2]]) {
   $(id).addEventListener("input", () => { $(out).textContent = Number($(id).value).toFixed(digits); });
@@ -119,6 +134,7 @@ $("cancel").addEventListener("click", () => { state.cancelled = true; endSession
 async function run() {
   hideError(); state.cancelled = false;
   $("step-run").hidden = false; $("step-results").hidden = true; $("start").disabled = true;
+  endSession();  // free the last run's session, so repeated runs don't hit the per-person limit
   try {
     const job = await api("POST", "/api/jobs");
     state.job = job.job; state.maxSide = job.max_side;
@@ -155,10 +171,12 @@ async function run() {
       showError(`${plural(undecodable, "photo")} couldn't be opened in this browser` +
         " (often iPhone HEIC photos outside Safari). Try Safari, convert them to JPG, or use the command line.");
     }
-    if (done - failed === 0) { $("start").disabled = false; return; }
+    if (done - failed === 0) return;
     await group();
   } catch (err) {
-    showError(err.message); $("start").disabled = false;
+    showError(err.message);
+  } finally {
+    if (!state.cancelled) updateStart();  // turn Sort back on, so you can sort again or switch modes
   }
 }
 
@@ -185,6 +203,7 @@ function groupsForSaving() {
 
 function renderResults() {
   const box = $("people"); box.textContent = "";
+  $("save-text").textContent = ""; $("regroup").disabled = false;
   const photos = byId();
   for (const g of state.result.people) {
     const card = document.createElement("div"); card.className = "person";
@@ -295,12 +314,14 @@ $("save-zip").addEventListener("click", async () => {
     ...u32(centralSize), ...u32(offset), ...u16(0)]);
   const blob = new Blob([...parts, ...central, end], { type: "application/zip" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "facefolders.zip"; a.click();
-  $("save-text").textContent = `ZIP ready with ${entries.length} photos. Your session has been deleted from the server.`;
+  const folders = new Set(entries.map((e) => e.path.split("/")[0])).size;
+  $("save-text").textContent = `ZIP ready: ${plural(entries.length, "file")} in ${plural(folders, "folder")}. Your session has been deleted from the server.`;
   endSession();
 });
 
 // ---------- privacy ----------
 function endSession() {
+  $("regroup").disabled = true;  // grouping again needs the face data that was just deleted
   if (!state.job) return;
   const id = state.job; state.job = null;
   navigator.sendBeacon(`/api/jobs/${id}/delete`);

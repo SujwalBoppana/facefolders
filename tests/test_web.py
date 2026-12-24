@@ -120,3 +120,33 @@ def test_bad_content_length_is_rejected(client):
     job = client.post("/api/jobs").json()["job"]
     r = client.put(f"/api/jobs/{job}/photos/p", content=b"x", headers={"Content-Length": "abc"})
     assert r.status_code in (400, 413)
+
+
+def test_page_files_have_browser_safe_types(monkeypatch):
+    # Many Windows PCs map .js to text/plain. With nosniff, the browser then
+    # refuses to run the page's script and the Sort button never turns on.
+    import mimetypes
+
+    mimetypes.init()
+    monkeypatch.setitem(mimetypes.types_map, ".js", "text/plain")
+    monkeypatch.setitem(mimetypes.types_map, ".css", "text/plain")
+    assert mimetypes.guess_type("app.js")[0] == "text/plain"
+    app = create_app(FakeEmbedder(), Limits(ttl_seconds=60))
+    with TestClient(app) as c:
+        js = c.get("/static/app.js")
+        css = c.get("/static/style.css")
+        page = c.get("/")
+    assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
+    assert css.headers["content-type"].startswith("text/css")
+    assert page.headers["content-type"].startswith("text/html")
+    assert js.headers["x-content-type-options"] == "nosniff"
+
+
+def test_page_explains_why_sort_is_off(client):
+    page = client.get("/").text
+    assert 'id="start-hint"' in page
+    js = client.get("/static/app.js").text.replace("\r\n", "\n")  # Windows checkouts use CRLF
+    assert "start-hint" in js and "pageshow" in js
+    # a new result clears the last save message, and regroup is off once face data is deleted
+    assert "finally {\n    if (!state.cancelled) updateStart();" in js  # Sort turns back on after a run
+    assert '$("save-text").textContent = ""' in js and '$("regroup").disabled = true' in js
