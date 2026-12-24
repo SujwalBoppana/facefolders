@@ -102,6 +102,15 @@ def _free_name(src: Path, dst: Path) -> Path | None:
         n += 1
 
 
+def _try_hard_link(src: Path, dst: Path) -> bool:
+    """Hard-link ``dst`` to ``src``; False when the OS or drive doesn't allow it."""
+    try:
+        os.link(src, dst)
+    except OSError:
+        return False
+    return True
+
+
 def execute(ops: Iterable[CopyOp], link: bool = False, dry_run: bool = False) -> tuple[int, int]:
     """Copy (or hard-link) files. Returns ``(written, skipped)``.
 
@@ -126,14 +135,8 @@ def execute(ops: Iterable[CopyOp], link: bool = False, dry_run: bool = False) ->
             written += 1
             continue
         op.dst.parent.mkdir(parents=True, exist_ok=True)
-        if link:
-            try:
-                os.link(op.src, op.dst)
-                written += 1
-                continue
-            except OSError:
-                pass
-        shutil.copy2(op.src, op.dst)
+        if not (link and _try_hard_link(op.src, op.dst)):
+            shutil.copy2(op.src, op.dst)
         written += 1
     return written, skipped
 

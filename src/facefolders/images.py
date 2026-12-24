@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import os
 from pathlib import Path
 from typing import Iterable
@@ -25,21 +26,15 @@ IMAGE_EXTENSIONS = {
 MAX_PIXELS = 120_000_000  # about a 120-megapixel photo
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 
-_heif_registered = False
-
-
-def _register_heif() -> None:
-    """Enable HEIC/HEIF (iPhone photos) when pillow-heif is installed."""
-    global _heif_registered
-    if _heif_registered:
-        return
-    _heif_registered = True
+@functools.cache
+def _register_heif() -> bool:
+    """Enable HEIC/HEIF (iPhone photos) when pillow-heif is installed. Returns whether it is."""
     try:
         from pillow_heif import register_heif_opener  # type: ignore
-
-        register_heif_opener()
     except ImportError:
-        pass
+        return False  # optional extra: without it HEIC files are reported as unreadable
+    register_heif_opener()
+    return True
 
 
 def find_images(

@@ -40,7 +40,8 @@ class Embedder(Protocol):
     name: str
 
     def detect(self, image: np.ndarray) -> list[DetectedFace]:  # pragma: no cover
-        ...
+        """Return every face found in a BGR uint8 image."""
+        raise NotImplementedError
 
 
 def normalise(vec: np.ndarray) -> np.ndarray:

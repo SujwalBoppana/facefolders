@@ -90,7 +90,12 @@ def test_nothing_written_to_disk(client, tmp_path, monkeypatch):
     job = client.post("/api/jobs").json()["job"]
     opened = []
     real_open = builtins.open
-    monkeypatch.setattr(builtins, "open", lambda f, *a, **k: (opened.append((f, a)), real_open(f, *a, **k))[1])
+
+    def spy_open(f, *a, **k):
+        opened.append((f, a))
+        return real_open(f, *a, **k)  # the caller owns and closes the handle
+
+    monkeypatch.setattr(builtins, "open", spy_open)
     monkeypatch.setattr(tempfile, "SpooledTemporaryFile", lambda *a, **k: (_ for _ in ()).throw(AssertionError))
     r = client.put(f"/api/jobs/{job}/photos/p0", content=data)
     assert r.status_code == 200
