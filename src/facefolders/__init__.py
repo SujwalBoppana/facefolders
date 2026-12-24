@@ -5,7 +5,7 @@ from .embedder import DetectedFace, Embedder, InsightFaceEmbedder
 from .index import FaceIndex, FaceRecord, scan_folder
 from .sorter import Result, Settings, embed_references, find_people, sort_by_people
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 __all__ = [
     "DetectedFace",

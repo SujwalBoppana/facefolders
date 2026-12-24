@@ -122,6 +122,15 @@ def test_bad_content_length_is_rejected(client):
     assert r.status_code in (400, 413)
 
 
+def test_new_session_says_how_many_photos_to_send_at_once():
+    app = create_app(FakeEmbedder(), Limits(ttl_seconds=60, concurrent_inference=5))
+    with TestClient(app) as c:
+        assert c.post("/api/jobs").json()["parallel"] == 5
+    auto = create_app(FakeEmbedder(), Limits(ttl_seconds=60))
+    with TestClient(auto) as c:
+        assert c.post("/api/jobs").json()["parallel"] >= 1
+
+
 def test_page_files_have_browser_safe_types(monkeypatch):
     # Many Windows PCs map .js to text/plain. With nosniff, the browser then
     # refuses to run the page's script and the Sort button never turns on.

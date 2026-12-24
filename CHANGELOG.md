@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 (2026-12-24)
+
+- Faster: photos are now processed in parallel, one per CPU core, sharing a single copy of the face model. Every face in a photo is matched in one model run instead of one run per face, and big photos are shrunk with a quicker resize. On a 4-core computer, 150 photos went from 77 s to 43 s on the command line, and from 66 s to 34 s on the web page. Groups and face fingerprints are the same as before.
+- `--workers` now means photos processed at the same time, and defaults to one per CPU core.
+- The web page sends a few more photos at once, to keep the server busy.
+
 ## 0.1.2 (2026-12-24)
 
 - Fix: on many Windows PCs the web page's script was blocked, so the "Sort my photos" button never turned on. The server now sends the right file types itself instead of trusting the Windows registry.

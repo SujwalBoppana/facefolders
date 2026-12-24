@@ -28,7 +28,7 @@ import secrets
 import threading
 import time
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
 
@@ -104,7 +104,7 @@ class Limits:
     max_photos_per_job: int = 5000
     max_image_bytes: int = 8 * 1024 * 1024
     max_side: int = 1600
-    concurrent_inference: int = 2
+    concurrent_inference: int = 0  # photos analysed at once; 0 = one per CPU core
     max_jobs_per_client: int = 3
 
 
@@ -130,6 +130,10 @@ def create_app(embedder: Optional[Embedder] = None, limits: Optional[Limits] = N
     lim = limits or Limits()
     jobs: dict[str, Job] = {}
     jobs_lock = threading.Lock()
+    if lim.concurrent_inference <= 0:
+        from ..embedder import auto_workers
+
+        lim = replace(lim, concurrent_inference=auto_workers())
     model_gate = threading.Semaphore(lim.concurrent_inference)
     state: dict = {"embedder": embedder}
 
@@ -137,7 +141,7 @@ def create_app(embedder: Optional[Embedder] = None, limits: Optional[Limits] = N
         if state["embedder"] is None:
             from ..embedder import InsightFaceEmbedder
 
-            state["embedder"] = InsightFaceEmbedder()
+            state["embedder"] = InsightFaceEmbedder(workers=lim.concurrent_inference)
         return state["embedder"]
 
     def sweep() -> int:
@@ -234,7 +238,12 @@ def create_app(embedder: Optional[Embedder] = None, limits: Optional[Limits] = N
             job_id = secrets.token_urlsafe(18)
             now = time.time()
             jobs[job_id] = Job(created=now, touched=now, client=client)
-        return {"job": job_id, "ttl_seconds": lim.ttl_seconds, "max_side": lim.max_side}
+        return {
+            "job": job_id,
+            "ttl_seconds": lim.ttl_seconds,
+            "max_side": lim.max_side,
+            "parallel": lim.concurrent_inference,  # the page sends this many photos at once (plus a little)
+        }
 
     @app.put("/api/jobs/{job_id}/photos/{photo_id}")
     async def add_photo(job_id: str, photo_id: str, request: Request) -> dict:

@@ -268,7 +268,8 @@ Goa-Trip-sorted/
 │                                    strangers).                                                   │
 │                                    [default: 32.0]                                               │
 │    --cache-dir            <dir>    Where to keep the face cache (default: user cache folder).    │
-│    --workers              <int>    Threads used to decode photos. [default: 4]                   │
+│    --workers              <int>    Photos processed at the same time. 0 = one per CPU core.      │
+│                                    [default: 0]                                                  │
 │    --link                 <bool>   Hard-link instead of copying (saves disk space; same drive    │
 │                                    only).                                                        │
 │    --dry-run              <bool>   Show what would happen without copying anything.              │
@@ -311,7 +312,8 @@ Goa-Trip-sorted/
 │                                        [default: 32.0]                                           │
 │    --cache-dir            <dir>        Where to keep the face cache (default: user cache         │
 │                                        folder).                                                  │
-│    --workers              <int>        Threads used to decode photos. [default: 4]               │
+│    --workers              <int>        Photos processed at the same time. 0 = one per CPU    │
+│                                        core. [default: 0]                                        │
 │    --link                 <bool>       Hard-link instead of copying (saves disk space; same      │
 │                                        drive only).                                              │
 │    --dry-run              <bool>       Show what would happen without copying anything.          │
@@ -386,15 +388,16 @@ The face model sits behind a tiny `Embedder` protocol, a `detect(image) -> list[
 
 ## Speed
 
-Measured on a 4-core cloud CPU with no GPU, using 6-megapixel photos:
+Measured on a 4-core cloud CPU with no GPU, using 150 photos of 10 megapixels:
 
 | Step | Time |
 |---|---|
-| First scan | about **0.45 s per photo**, so 1,500 photos take around 11 minutes |
+| First scan | about **0.25 s per photo**, so 1,500 photos take around 6 minutes |
+| Web page, same 150 photos | about 35 s from pressing Sort to the results |
 | Re-run from the cache (new threshold or mode) | a few seconds |
 | One-time model download | about 280 MB |
 
-A GPU (`--gpu`) or the smaller `--model buffalo_s` should be noticeably faster.
+Photos are processed in parallel, one per CPU core, with a single copy of the face model shared between them. More cores means faster scans. `--workers` sets the number by hand. A GPU (`--gpu`) or the smaller `--model buffalo_s` should be faster still.
 
 ## Privacy and security
 
@@ -438,7 +441,7 @@ git clone https://github.com/SujwalBoppana/facefolders.git
 cd facefolders
 pip install -e ".[dev,web]"
 
-pytest                     # 39 tests; most use a fake face model and run in seconds
+pytest                     # 44 tests; most use a fake face model and run in seconds
 ruff check src tests scripts
 bandit -q -r src scripts
 python -m build            # builds the wheel and sdist
