@@ -256,7 +256,7 @@ def create_app(embedder: Optional[Embedder] = None, limits: Optional[Limits] = N
 
     def _kept_rows(job: Job, min_score: float, min_face: float) -> list[int]:
         keep = []
-        for i, (box, score) in enumerate(zip(job.face_box, job.face_score)):
+        for i, (box, score) in enumerate(zip(job.face_box, job.face_score, strict=True)):
             size = min(box[2] - box[0], box[3] - box[1])
             if score >= min_score and size >= min_face:
                 keep.append(i)

@@ -235,3 +235,34 @@ def test_huge_images_are_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(images, "MAX_PIXELS", 1000)
     with pytest.raises(ValueError):
         load_image(path)
+
+
+def test_model_loads_once_under_parallel_requests(monkeypatch):
+    import threading
+    import time
+
+    from facefolders.embedder import InsightFaceEmbedder
+
+    calls = []
+
+    def slow_create(self):
+        calls.append(1)
+        time.sleep(0.2)
+        return object()
+
+    monkeypatch.setattr(InsightFaceEmbedder, "_create", slow_create)
+    emb = InsightFaceEmbedder()
+    threads = [threading.Thread(target=emb.load) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(calls) == 1
+
+
+def test_import_errors_explain_the_real_cause():
+    from facefolders.embedder import _import_help
+
+    msg = _import_help(ImportError("libxcb.so.1: cannot open shared object file"))
+    assert "opencv-python-headless" in msg
+    assert "insightface" in _import_help(ImportError("No module named 'insightface'"))

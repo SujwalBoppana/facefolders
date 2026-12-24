@@ -32,7 +32,7 @@ def pairwise_scores(truth: list[str], labels: np.ndarray) -> tuple[float, float,
     def pairs(counter: Counter) -> int:
         return sum(c * (c - 1) // 2 for c in counter.values())
 
-    tp = pairs(Counter(zip(truth, labels.tolist())))
+    tp = pairs(Counter(zip(truth, labels.tolist(), strict=True)))
     pred = pairs(Counter(labels.tolist()))
     true = pairs(Counter(truth))
     precision = tp / pred if pred else 1.0

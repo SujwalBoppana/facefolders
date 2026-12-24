@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 (2026-12-24)
+
+- Fix: the Docker image failed to build on the current Python base image. It now uses headless OpenCV and needs no system packages.
+- Fix: the web version could start two face-model downloads at once on its first run. The model now loads once, before the server starts.
+- Fix: import problems now show the real cause (often a missing OpenCV system library) instead of "InsightFace is not installed".
+- New: `facefolders doctor` checks the install and runs a face-detection self-test.
+- Change: people seen in 2 photos now get a folder by default (`--min-photos 2`, as in the web version).
+- Change: Python 3.10 or newer is required, as the face model packages need it.
+- Web page: clear message for photos the browser can't open (such as HEIC outside Safari), and correct "1 photo" wording.
+
 ## 0.1.0 (2026-12-23)
 
 - `facefolders cluster`: group everyone in a photo folder into `person_001`, `person_002`... folders.

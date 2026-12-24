@@ -124,7 +124,7 @@ def cluster(
     threshold: float = typer.Option(
         0.55, "--threshold", "-t", help="Cosine distance for grouping. Lower = stricter (fewer mix-ups, more splits)."
     ),
-    min_photos: int = typer.Option(3, help="Only make a folder for people seen in at least this many photos."),
+    min_photos: int = typer.Option(2, help="Only make a folder for people seen in at least this many photos."),
     no_unknown: bool = typer.Option(False, "--no-unknown", help=f"Don't copy unrecognised photos to {UNKNOWN}."),
     no_scenery: bool = typer.Option(False, "--no-scenery", help=f"Don't copy photos without faces to {NO_FACES}."),
     model: str = ModelOpt,
@@ -263,11 +263,64 @@ def serve(
     except ImportError:
         console.print('The web version needs extra packages: pip install "facefolders[web]"')
         raise typer.Exit(1) from None
-    web_app = create_app(InsightFaceEmbedder(model=model, gpu=gpu), Limits(ttl_seconds=ttl * 60))
+    embedder = InsightFaceEmbedder(model=model, gpu=gpu)
+    console.print("Loading the face model (the first run downloads about 280 MB)...")
+    embedder.load()
+    web_app = create_app(embedder, Limits(ttl_seconds=ttl * 60))
     shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host  # nosec B104
     console.print(f"facefolders web is running at http://{shown}:{port}")
     # access_log=False: request paths would only hold random ids, but keep logs quiet anyway.
     uvicorn.run(web_app, host=host, port=port, access_log=False, log_level="warning")
+
+
+@app.command()
+def doctor(
+    model: str = ModelOpt,
+    gpu: bool = GpuOpt,
+) -> None:
+    """Check that facefolders is installed correctly and can find faces. Paste the output into a bug report."""
+    import platform
+    from importlib import metadata
+
+    ok = True
+    console.print(f"facefolders {__version__}")
+    console.print(f"Python {platform.python_version()} on {platform.system()} {platform.machine()}")
+    for pkg in ("numpy", "pillow", "scikit-learn", "onnxruntime", "insightface", "opencv-python",
+                "opencv-python-headless", "pillow-heif", "fastapi", "uvicorn"):
+        try:
+            console.print(f"  {pkg} {metadata.version(pkg)}")
+        except metadata.PackageNotFoundError:
+            console.print(f"  {pkg} (not installed)")
+    try:
+        import onnxruntime as ort
+
+        console.print(f"onnxruntime providers: {', '.join(ort.get_available_providers())}")
+    except Exception as exc:  # pragma: no cover - depends on the install
+        ok = False
+        console.print(f"[red]onnxruntime failed to load:[/] {exc}")
+    try:
+        import cv2
+
+        console.print(f"OpenCV {cv2.__version__}")
+    except Exception as exc:  # pragma: no cover - depends on the install
+        ok = False
+        console.print(f"[red]OpenCV failed to load:[/] {exc}")
+    try:
+        from insightface.data import get_image
+
+        embedder = InsightFaceEmbedder(model=model, gpu=gpu)
+        console.print("Loading the face model (the first run downloads about 280 MB)...")
+        faces = embedder.detect(get_image("t1"))
+        console.print(f"Self-test on InsightFace's sample photo: found {len(faces)} faces (expected 6).")
+        ok = ok and len(faces) >= 5
+    except Exception as exc:
+        ok = False
+        console.print(f"[red]Face model self-test failed:[/] {type(exc).__name__}: {exc}")
+    if ok:
+        console.print("[green]Everything looks good.[/]")
+    else:
+        console.print("[red]Something is wrong.[/] Please open an issue and paste this output.")
+        raise typer.Exit(1)
 
 
 if __name__ == "__main__":  # pragma: no cover

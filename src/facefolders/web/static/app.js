@@ -134,9 +134,10 @@ async function run() {
     }
 
     const total = state.photos.length, started = Date.now();
-    let done = 0, failed = 0;
+    let done = 0, failed = 0, undecodable = 0;
     await pool(state.photos, 3, async (p) => {
       const small = await downscale(p.file, state.maxSide);
+      if (!small) undecodable++;
       try {
         if (!small) throw new Error("can't decode");
         const { blob, scale } = small;
@@ -146,10 +147,15 @@ async function run() {
       done++;
       $("progress").value = done / total;
       const left = ((Date.now() - started) / done) * (total - done) / 1000;
-      $("progress-text").textContent = `${done} of ${total} photos` + (failed ? `, ${failed} couldn't be read` : "") +
+      $("progress-text").textContent = `${done} of ${plural(total, "photo")}` + (failed ? `, ${failed} couldn't be read` : "") +
         (done < total ? `, about ${left < 90 ? Math.ceil(left) + " s" : Math.ceil(left / 60) + " min"} left` : "");
     });
     if (state.cancelled) return;
+    if (undecodable) {
+      showError(`${plural(undecodable, "photo")} couldn't be opened in this browser` +
+        " (often iPhone HEIC photos outside Safari). Try Safari, convert them to JPG, or use the command line.");
+    }
+    if (done - failed === 0) { $("start").disabled = false; return; }
     await group();
   } catch (err) {
     showError(err.message); $("start").disabled = false;
@@ -190,7 +196,7 @@ function renderResults() {
     const input = document.createElement("input"); input.placeholder = g.id; input.value = state.names[g.id] || "";
     input.setAttribute("aria-label", `Name for ${g.id}`);
     input.addEventListener("input", () => { state.names[g.id] = input.value.replace(/[\\/:*?"<>|]/g, "").slice(0, 60); });
-    const count = document.createElement("div"); count.className = "count"; count.textContent = `${g.photos.length} photos`;
+    const count = document.createElement("div"); count.className = "count"; count.textContent = plural(g.photos.length, "photo");
     card.append(faces, input, count); box.append(card);
   }
   for (const [key, label] of [["unknown", "Not recognised"], ["no_faces", "No faces"]]) {
@@ -199,7 +205,7 @@ function renderResults() {
     const card = document.createElement("div"); card.className = "person special";
     card.innerHTML = `<b></b><div class="count"></div>`;
     card.querySelector("b").textContent = label;
-    card.querySelector(".count").textContent = `${list.length} photos`;
+    card.querySelector(".count").textContent = plural(list.length, "photo");
     box.append(card);
   }
   if (!state.result.people.length) $("save-text").textContent = "No people found. Try a higher grouping strictness, or add clearer reference photos.";
@@ -302,5 +308,6 @@ function endSession() {
 $("delete").addEventListener("click", () => { endSession(); $("save-text").textContent = "Deleted. Nothing about your photos is left on the server."; });
 window.addEventListener("pagehide", endSession);
 
+function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
 function showError(msg) { $("error").textContent = msg; $("error").hidden = false; }
 function hideError() { $("error").hidden = true; }

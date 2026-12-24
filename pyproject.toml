@@ -4,10 +4,10 @@ build-backend = "hatchling.build"
 
 [project]
 name = "facefolders"
-version = "0.1.0"
+version = "0.1.1"
 description = "Sort a folder of trip photos into folders by the people in them, locally, with InsightFace."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Sujwal Boppana" }]
 keywords = ["face recognition", "face clustering", "photos", "insightface", "arcface", "cli"]
@@ -24,7 +24,6 @@ dependencies = [
   "scikit-learn>=1.2",
   "insightface>=0.7.3",
   "onnxruntime>=1.16",
-  "opencv-python-headless>=4.7",
   "typer>=0.9",
   "rich>=13",
 ]
@@ -55,7 +54,7 @@ filterwarnings = ["ignore::FutureWarning", "ignore::DeprecationWarning"]
 
 [tool.ruff]
 line-length = 120
-target-version = "py39"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

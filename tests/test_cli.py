@@ -67,3 +67,28 @@ def test_parse_references(tmp_path):
 def test_version():
     r = runner.invoke(cli.app, ["--version"])
     assert r.exit_code == 0 and "facefolders" in r.output
+
+
+def test_cluster_default_keeps_people_seen_twice(tmp_path):
+    root = tmp_path / "photos"
+    for i in range(2):
+        make_photo(root / f"r{i}.png", ["red"], seed=i)
+    out = tmp_path / "out"
+    r = runner.invoke(cli.app, ["cluster", str(root), "-o", str(out), "--min-face", "10"])
+    assert r.exit_code == 0, r.output
+    assert (out / "person_001").is_dir()  # someone in only 2 photos still gets a folder
+
+
+def test_doctor_reports_and_fails_cleanly(monkeypatch):
+    class Broken:
+        def __init__(self, **kw):
+            pass
+
+        def detect(self, image):
+            raise RuntimeError("model missing")
+
+    monkeypatch.setattr(cli, "InsightFaceEmbedder", Broken)
+    r = runner.invoke(cli.app, ["doctor"])
+    assert "facefolders" in r.output and "Python" in r.output
+    assert "self-test failed" in r.output
+    assert r.exit_code == 1

@@ -207,7 +207,7 @@ def scan_folder(
     stats = ScanStats(total=len(paths))
     todo: list[tuple[Path, str, os.stat_result]] = []
     done = 0
-    for path, rel in zip(paths, rels):
+    for path, rel in zip(paths, rels, strict=True):
         st = path.stat()
         if cache.lookup(rel, st) is not None:
             stats.cached += 1
