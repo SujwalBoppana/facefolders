@@ -4,6 +4,5 @@ pillow>=10.3
 scikit-learn>=1.2
 insightface>=0.7.3
 onnxruntime>=1.16
-opencv-python-headless>=4.7
 typer>=0.9
 rich>=13

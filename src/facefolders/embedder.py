@@ -7,6 +7,7 @@ clustering or file-copying code.
 
 from __future__ import annotations
 
+import threading
 import warnings
 from dataclasses import dataclass
 from typing import Protocol, Sequence
@@ -49,6 +50,19 @@ def normalise(vec: np.ndarray) -> np.ndarray:
     return vec / norm if norm > 0 else vec
 
 
+def _import_help(exc: ImportError) -> str:
+    """Turn an import failure into advice. The real cause is often OpenCV, not InsightFace."""
+    msg = str(exc)
+    if any(lib in msg for lib in ("libGL", "libxcb", "libgthread", "libSM", "libXext", "libglib")):
+        return (
+            f"OpenCV could not load a system library ({msg}). This happens on servers, WSL and Docker "
+            "without a desktop. Fix it with: pip uninstall -y opencv-python && pip install opencv-python-headless"
+        )
+    if "insightface" in msg or "onnxruntime" in msg:
+        return f"{msg}. Install the face model packages with: pip install insightface onnxruntime"
+    return f"Could not load the face model packages: {msg}. Run 'facefolders doctor' for details."
+
+
 class InsightFaceEmbedder:
     """InsightFace detector (RetinaFace/SCRFD) + ArcFace recogniser via ONNX Runtime.
 
@@ -69,6 +83,7 @@ class InsightFaceEmbedder:
         self.gpu = gpu
         self._providers = list(providers) if providers else None
         self._app = None
+        self._lock = threading.Lock()
 
     @property
     def name(self) -> str:
@@ -88,15 +103,22 @@ class InsightFaceEmbedder:
         chosen.append("CPUExecutionProvider")
         return chosen
 
-    def _load(self):
+    def load(self):
+        """Load the model now (downloading it on first use). Safe to call from several threads."""
         if self._app is not None:
             return self._app
+        with self._lock:  # the web server calls this from parallel requests
+            if self._app is None:
+                self._app = self._create()
+        return self._app
+
+    _load = load
+
+    def _create(self):
         try:
             from insightface.app import FaceAnalysis
-        except ImportError as exc:  # pragma: no cover - depends on environment
-            raise RuntimeError(
-                "InsightFace is not installed. Run: pip install insightface onnxruntime"
-            ) from exc
+        except ImportError as exc:
+            raise RuntimeError(_import_help(exc)) from exc
         providers = self._choose_providers()
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -109,7 +131,6 @@ class InsightFaceEmbedder:
                 ctx_id=0 if providers[0] != "CPUExecutionProvider" else -1,
                 det_size=(self.det_size, self.det_size),
             )
-        self._app = app
         return app
 
     def detect(self, image: np.ndarray) -> list[DetectedFace]:

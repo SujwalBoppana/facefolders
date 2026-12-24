@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/SujwalBoppana/facefolders/actions/workflows/ci.yml"><img src="https://github.com/SujwalBoppana/facefolders/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT licence">
   <img src="https://img.shields.io/badge/runs-offline-orange" alt="Runs offline">
 </p>
@@ -86,7 +86,7 @@ Click a picture to play the video. The faces are cartoons. The terminal output i
 
 ## Install
 
-You need **Python 3.9 or newer**.
+You need **Python 3.10 or newer** (3.11 to 3.13 is the smoothest).
 
 ```bash
 # from GitHub (recommended for now)
@@ -111,13 +111,29 @@ pip install git+https://github.com/SujwalBoppana/facefolders.git
 
 The **first run downloads the face model** (`buffalo_l`, about 280 MB) to `~/.insightface`. After that, everything works offline.
 
-<details>
+### Check your install
+
+```bash
+facefolders doctor
+```
+
+This prints your Python and package versions, and runs a quick face-detection self-test. If anything is wrong, it says so. Paste its output into an issue if you need help.
+
+<details open>
 <summary><b>Install problems?</b></summary>
 
-- **Windows:** `insightface` may need to compile a small extension. Install "Desktop development with C++" from the free Visual Studio Build Tools, then run `pip install` again.
+- **`ImportError: libGL.so.1` or `libxcb.so.1`** (Linux servers, WSL, Docker): OpenCV's desktop build needs graphics libraries that headless systems don't have. Switch to the headless build:
+
+  ```bash
+  pip uninstall -y opencv-python && pip install opencv-python-headless
+  ```
+
+- **"Could not find a version that satisfies the requirement onnxruntime"**: your Python is too new or too old for the face model runtime. Use Python 3.11, 3.12 or 3.13.
+- **Intel Mac:** recent `onnxruntime` releases only ship Apple Silicon builds. If the install fails, use Python 3.11 or 3.12, which can still pick up an older Intel build.
 - **macOS (Apple Silicon):** works on CPU out of the box. For GPU, try `--gpu`, which uses CoreML when your `onnxruntime` build includes it.
 - **NVIDIA GPU:** `pip uninstall onnxruntime && pip install onnxruntime-gpu`, then add `--gpu`.
-- Check that it installed with `facefolders --version` or `python -m facefolders --version`.
+- **The first run seems stuck:** it's downloading the face model (about 280 MB) to `~/.insightface`. Later runs start straight away.
+- **Someone is missing from the results:** people need to appear in at least 2 photos to get a folder (`--min-photos`). Everyone else is in `_unknown`.
 
 </details>
 
@@ -236,7 +252,7 @@ Goa-Trip-sorted/
 │                                    [default: 0.55]                                               │
 │    --min-photos           <int>    Only make a folder for people seen in at least this many      │
 │                                    photos.                                                       │
-│                                    [default: 3]                                                  │
+│                                    [default: 2]                                                  │
 │    --no-unknown           <bool>   Don't copy unrecognised photos to _unknown.                   │
 │    --no-scenery           <bool>   Don't copy photos without faces to _no_faces.                 │
 │    --model                <str>    InsightFace model pack: buffalo_l (accurate) or buffalo_s     │
@@ -421,7 +437,7 @@ git clone https://github.com/SujwalBoppana/facefolders.git
 cd facefolders
 pip install -e ".[dev,web]"
 
-pytest                     # 35 tests; most use a fake face model and run in seconds
+pytest                     # 39 tests; most use a fake face model and run in seconds
 ruff check src tests scripts
 bandit -q -r src scripts
 python -m build            # builds the wheel and sdist
