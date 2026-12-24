@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (2026-12-24)
+
+- Fix: on many Windows PCs the web page's script was blocked, so the "Sort my photos" button never turned on. The server now sends the right file types itself instead of trusting the Windows registry.
+- Web page: a line under the button says what's still needed, reference photos work without typing a name, the page matches the chosen mode after a reload, and it says when a folder has no photos in it.
+
 ## 0.1.1 (2026-12-24)
 
 - Fix: the Docker image failed to build on the current Python base image. It now uses headless OpenCV and needs no system packages.
