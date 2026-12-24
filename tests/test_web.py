@@ -145,7 +145,7 @@ def test_page_files_have_browser_safe_types(monkeypatch):
 def test_page_explains_why_sort_is_off(client):
     page = client.get("/").text
     assert 'id="start-hint"' in page
-    js = client.get("/static/app.js").text
+    js = client.get("/static/app.js").text.replace("\r\n", "\n")  # Windows checkouts use CRLF
     assert "start-hint" in js and "pageshow" in js
     # a new result clears the last save message, and regroup is off once face data is deleted
     assert "finally {\n    if (!state.cancelled) updateStart();" in js  # Sort turns back on after a run
