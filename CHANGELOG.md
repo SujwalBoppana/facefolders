@@ -3,7 +3,8 @@
 ## 0.1.2 (2026-12-24)
 
 - Fix: on many Windows PCs the web page's script was blocked, so the "Sort my photos" button never turned on. The server now sends the right file types itself instead of trusting the Windows registry.
-- Web page: a line under the button says what's still needed, reference photos work without typing a name, the page matches the chosen mode after a reload, and it says when a folder has no photos in it.
+- Fix: after one sort, the "Sort my photos" button stayed off, so you couldn't sort again (for example in Find people mode) without reloading.
+- Web page: a line under the button says what's still needed, reference photos work without typing a name, the page matches the chosen mode after a reload, it says when a folder has no photos in it, an old save message no longer shows on new results, and "Group again" turns off once the face data is deleted after saving. Sorting again frees the previous session first, so a few runs in a row no longer hit the session limit.
 
 ## 0.1.1 (2026-12-24)
 

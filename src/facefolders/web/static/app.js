@@ -134,6 +134,7 @@ $("cancel").addEventListener("click", () => { state.cancelled = true; endSession
 async function run() {
   hideError(); state.cancelled = false;
   $("step-run").hidden = false; $("step-results").hidden = true; $("start").disabled = true;
+  endSession();  // free the last run's session, so repeated runs don't hit the per-person limit
   try {
     const job = await api("POST", "/api/jobs");
     state.job = job.job; state.maxSide = job.max_side;
@@ -170,10 +171,12 @@ async function run() {
       showError(`${plural(undecodable, "photo")} couldn't be opened in this browser` +
         " (often iPhone HEIC photos outside Safari). Try Safari, convert them to JPG, or use the command line.");
     }
-    if (done - failed === 0) { $("start").disabled = false; return; }
+    if (done - failed === 0) return;
     await group();
   } catch (err) {
-    showError(err.message); $("start").disabled = false;
+    showError(err.message);
+  } finally {
+    if (!state.cancelled) updateStart();  // turn Sort back on, so you can sort again or switch modes
   }
 }
 
@@ -200,6 +203,7 @@ function groupsForSaving() {
 
 function renderResults() {
   const box = $("people"); box.textContent = "";
+  $("save-text").textContent = ""; $("regroup").disabled = false;
   const photos = byId();
   for (const g of state.result.people) {
     const card = document.createElement("div"); card.className = "person";
@@ -310,12 +314,14 @@ $("save-zip").addEventListener("click", async () => {
     ...u32(centralSize), ...u32(offset), ...u16(0)]);
   const blob = new Blob([...parts, ...central, end], { type: "application/zip" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "facefolders.zip"; a.click();
-  $("save-text").textContent = `ZIP ready with ${entries.length} photos. Your session has been deleted from the server.`;
+  const folders = new Set(entries.map((e) => e.path.split("/")[0])).size;
+  $("save-text").textContent = `ZIP ready: ${plural(entries.length, "file")} in ${plural(folders, "folder")}. Your session has been deleted from the server.`;
   endSession();
 });
 
 // ---------- privacy ----------
 function endSession() {
+  $("regroup").disabled = true;  // grouping again needs the face data that was just deleted
   if (!state.job) return;
   const id = state.job; state.job = null;
   navigator.sendBeacon(`/api/jobs/${id}/delete`);

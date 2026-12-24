@@ -147,3 +147,6 @@ def test_page_explains_why_sort_is_off(client):
     assert 'id="start-hint"' in page
     js = client.get("/static/app.js").text
     assert "start-hint" in js and "pageshow" in js
+    # a new result clears the last save message, and regroup is off once face data is deleted
+    assert "finally {\n    if (!state.cancelled) updateStart();" in js  # Sort turns back on after a run
+    assert '$("save-text").textContent = ""' in js and '$("regroup").disabled = true' in js
